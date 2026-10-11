@@ -33,7 +33,7 @@ function ForgotPassword() {
     const handleResetPassword = async (e) => {
         e.preventDefault();
         const { data, error } = await supabase.auth.resetPasswordForEmail(email, {
-            redirectTo: 'http://localhost:5173/updatePassword',
+            redirectTo: 'http://localhost:5173/resetPassword',
         });
         if (error) {
             console.error('Error sending reset link:', error.message);
@@ -67,6 +67,9 @@ function ForgotPassword() {
                     <button type="button" className="confirmationButton" onClick={handleResetPassword} disabled={loading}>
                         Send Confirmation
                     </button>
+                    <p>
+                        Remember your password? <Link to="/login">Login</Link>
+                    </p>
                     {serverError && <p className="server-error">{serverError}</p>}
                 </div>
             </div>

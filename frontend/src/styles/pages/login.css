@@ -8,7 +8,9 @@
 }
 
 .loginModal {
-    height: 450px;
+    display: flex;  
+    flex-direction: column;
+    min-height: 465px; 
     width: 300px;
     background-color: white;
     border: 2px solid #F0EFEA;
@@ -91,10 +93,11 @@
     height: 37px;
 }
 
-.loginRegister{
+.loginRegister {
+    margin-top: auto;
     display: flex;
     flex-direction: column;
-    justify-content: center;
     align-items: center;
+    width: 100%;
     gap: 5px;
 }

@@ -91,7 +91,7 @@ function Login() {
                     <div className="emailField">
                         <p>Email</p>
                         <input 
-                            type="text"
+                            type="email"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             placeholder="email@example.com"  
@@ -119,7 +119,7 @@ function Login() {
                     </p>
                 </div>
                 <div className='loginRegister'>
-                    <button type="button" className="loginButton" onClick={handleLogin}>
+                    <button type="button" className="loginButton" onClick={handleLogin} disabled={loading}>
                         Log in
                     </button>
                     <p>

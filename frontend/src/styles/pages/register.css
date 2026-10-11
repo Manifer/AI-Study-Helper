@@ -90,11 +90,6 @@
     margin: 0 0 6px 0; 
 }
 
-.forgotPasswordSection {
-    display: flex;
-    justify-content: flex-end;
-}
-
 .loginButton {
     width: 100%;
     color: white;

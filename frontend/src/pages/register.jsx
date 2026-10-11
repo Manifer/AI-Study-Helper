@@ -88,7 +88,7 @@ function Register() {
       console.log('Registered user:', data.user);
 
       if (data?.session) {
-        navigate('/timetable');
+        navigate('/register');
       } else {
         alert('Registration successful! Please check your email to confirm your account.');
         navigate('/login');

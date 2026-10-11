@@ -72,7 +72,7 @@ function Login() {
         return;
       }
       console.log('Logged in user:', data.user);
-      navigate('/timetable');
+      navigate('/register');
     } catch (err) {
       setServerError('An unexpected error occurred. Please try again.');
     } finally {
@@ -115,7 +115,7 @@ function Login() {
                 </div>
                 <div className='forgotPasswordSection'>
                     <p>
-                        <Link to="/forgot-password">Forgot password?</Link>
+                        <Link to="/forgotPassword">Forgot password?</Link>
                     </p>
                 </div>
                 <div className='loginRegister'>

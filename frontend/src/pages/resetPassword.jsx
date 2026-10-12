@@ -76,19 +76,18 @@ function ResetPassword() {
                     password: password,
                     access_token: token
                 })
-            })
+            });
             
             const data = await response.json();
             if (!response.ok) {
                 const errorMsg = typeof data.detail === 'string' 
                 ? data.detail 
-                : data.detail?.[0]?.msg || 'Failed to login';
+                : data.detail?.[0]?.msg || 'Failed to reset password';
                 setServerError(errorMsg);
                 return;
             }
-            console.log('Login success:', data);
 
-            alert('Your password has been reset successfully! Please log in with your new password.');
+            alert(data.message || 'Your password has been reset successfully! Please log in with your new password.');
             navigate('/login');
         } catch (err) {
         setServerError('An unexpected error occurred. Please try again.');

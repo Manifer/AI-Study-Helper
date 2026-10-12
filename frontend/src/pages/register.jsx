@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
 import reactLogo from '../assets/react.svg';
 import '../styles/pages/register.css';
 
@@ -76,23 +75,34 @@ function Register() {
     }
     setLoading(true);
     try {
-      const { data, error } = await supabase.auth.signUp({
-        email: email,
-        password: password,
-      });
-      if (error) {
-        setServerError(error.message);
-        setLoading(false);
-        return;
-      }
-      console.log('Registered user:', data.user);
+        const response = await fetch("http://127.0.0.1:8000/api/auth/register", {
+            method: "POST",
+            headers: { 
+                "Content-Type": "application/json" 
+            },
+            body: JSON.stringify({
+                email: email,
+                password: password
+            })
+        });
 
-      if (data?.session) {
-        navigate('/register');
-      } else {
-        alert('Registration successful! Please check your email to confirm your account.');
-        navigate('/login');
-      }
+        const data = await response.json();
+
+        if (!response.ok) {
+            const errorMsg = typeof data.detail === 'string' 
+            ? data.detail 
+            : data.detail?.[0]?.msg || 'Failed to Register';
+            setServerError(errorMsg);
+            return;
+        }
+        console.log('Registration success:', data);
+
+        if (data?.session) {
+            navigate('/register'); // Will become /timetable once created
+        } else {
+            alert('Registration successful! Please check your email to confirm your account.');
+            navigate('/login');
+        }
 
     } catch (err) {
       setServerError('An unexpected error occurred. Please try again.');

@@ -32,13 +32,38 @@ function ForgotPassword() {
 
     const handleResetPassword = async (e) => {
         e.preventDefault();
-        const { data, error } = await supabase.auth.resetPasswordForEmail(email, {
-            redirectTo: 'http://localhost:5173/resetPassword',
-        });
-        if (error) {
-            console.error('Error sending reset link:', error.message);
-        } else {
-            alert('Password reset link sent to your email!');
+        setServerError('');
+        if (checkErrors() === false) {
+            return;
+        }
+        setLoading(true);
+
+        try {
+            const response = await fetch("http://127.0.0.1:8000/api/auth/forgot-password", {
+                method: "POST",
+                headers: { 
+                    "Content-Type": "application/json" 
+                },
+                body: JSON.stringify({
+                    email: email
+                })
+            });
+            const data = await response.json();
+            if (!response.ok) {
+                const errorMsg = typeof data.detail === 'string' 
+                ? data.detail 
+                : data.detail?.[0]?.msg || 'Failed to send reset link';
+                setServerError(errorMsg);
+                return;
+            }
+            alert(data.message || 'Password reset link sent to your email!');
+            navigate('/login');
+        }
+        catch (err) {
+            setServerError('An unexpected error occurred. Please try again.');
+        } 
+        finally {
+            setLoading(false);
         }
     };
     

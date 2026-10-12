@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
 import reactLogo from '../assets/react.svg';
 import '../styles/pages/login.css';
 
@@ -62,17 +61,28 @@ function Login() {
     }
     setLoading(true);
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: email,
-        password: password,
-      });
-      if (error) {
-        setServerError(error.message);
-        setLoading(false);
-        return;
-      }
-      console.log('Logged in user:', data.user);
-      navigate('/register');
+        const response = await fetch("http://127.0.0.1:8000/api/auth/login", {
+            method: "POST",
+            headers: { 
+                "Content-Type": "application/json" 
+            },
+            body: JSON.stringify({
+                email: email,
+                password: password
+            }) 
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            const errorMsg = typeof data.detail === 'string' 
+            ? data.detail 
+            : data.detail?.[0]?.msg || 'Failed to login';
+            setServerError(errorMsg);
+            return;
+        }
+        console.log('Login success:', data);
+        navigate('/register');
     } catch (err) {
       setServerError('An unexpected error occurred. Please try again.');
     } finally {

@@ -59,21 +59,37 @@ function ResetPassword() {
         e.preventDefault();
         setServerError('');
         if (checkErrors() === false) {
-        return;
-        }
-        setLoading(true);
-        try {
-        const { data, error } = await supabase.auth.updateUser({
-            password: password,
-        });
-        if (error) {
-            setServerError(error.message);
-            setLoading(false);
             return;
         }
-        console.log('Password updated successfully for:', data.user);
-        alert('Your password has been reset successfully! Please log in with your new password.');
-        navigate('/login');
+        setLoading(true);
+
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData?.session?.access_token || "";
+
+        try {
+            const response = await fetch("http://127.0.0.1:8000/api/auth/reset-password", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    password: password,
+                    access_token: token
+                })
+            })
+            
+            const data = await response.json();
+            if (!response.ok) {
+                const errorMsg = typeof data.detail === 'string' 
+                ? data.detail 
+                : data.detail?.[0]?.msg || 'Failed to login';
+                setServerError(errorMsg);
+                return;
+            }
+            console.log('Login success:', data);
+
+            alert('Your password has been reset successfully! Please log in with your new password.');
+            navigate('/login');
         } catch (err) {
         setServerError('An unexpected error occurred. Please try again.');
         } finally {

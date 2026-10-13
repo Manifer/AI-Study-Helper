@@ -1,0 +1,38 @@
+.navContainer {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background-color: #F2F1EC;
+    width: 14%;
+    border-radius: 4px;
+    min-height: 100vh;
+}
+
+.navLinkGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px;
+}
+
+.navLinkActive {
+    color: #135BA3;
+    background-color: #E6F1FB;
+    font-weight: bold;
+    border-radius: 10px;
+    text-decoration: none;
+}
+
+.navLink {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: black;
+    padding: 20px;
+    border-radius: 10px;
+    text-decoration: none;
+}
+
+.navLink:hover {
+    background-color: #BBD8F5;
+}

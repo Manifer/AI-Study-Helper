@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
-import reactLogo from '../assets/react.svg';
-import '../styles/pages/resetPassword.css';
+import { supabase } from '../../lib/supabase';
+import reactLogo from '../../assets/react.svg';
+import '../../styles/pages/auth/resetPassword.css';
 
 function ResetPassword() {
 

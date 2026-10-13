@@ -1,16 +1,20 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import reactLogo from '../assets/react.svg';
-import '../styles/pages/login.css';
+import reactLogo from '../../assets/react.svg';
+import '../../styles/pages/auth/register.css';
 
-function Login() {
+function Register() {
 
     const navigate = useNavigate(); 
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
+
     const [errorEmail, setErrorEmail] = useState("");
     const [errorPassword, setErrorPassword] = useState("");
+    const [errorConfirmPassword, setErrorConfirmPassword] = useState("");
+
     const [serverError, setServerError] = useState('');
     const [loading, setLoading] = useState(false);
 
@@ -50,10 +54,20 @@ function Login() {
             setErrorPassword("");
         }
 
+        if (!confirmPassword) {
+            setErrorConfirmPassword("Please confirm your password.");
+            valid = false;
+        } else if (confirmPassword !== password) {
+            setErrorConfirmPassword("Passwords do not match.");
+            valid = false;
+        } else {
+            setErrorConfirmPassword("");
+        }
+
         return valid;
     };
 
-  const handleLogin = async (e) => {
+  const handleRegister = async (e) => {
     e.preventDefault();
     setServerError('');
     if (checkErrors() === false) {
@@ -61,7 +75,7 @@ function Login() {
     }
     setLoading(true);
     try {
-        const response = await fetch("http://127.0.0.1:8000/api/auth/login", {
+        const response = await fetch("http://127.0.0.1:8000/api/auth/register", {
             method: "POST",
             headers: { 
                 "Content-Type": "application/json" 
@@ -69,7 +83,7 @@ function Login() {
             body: JSON.stringify({
                 email: email,
                 password: password
-            }) 
+            })
         });
 
         const data = await response.json();
@@ -77,12 +91,19 @@ function Login() {
         if (!response.ok) {
             const errorMsg = typeof data.detail === 'string' 
             ? data.detail 
-            : data.detail?.[0]?.msg || 'Failed to login';
+            : data.detail?.[0]?.msg || 'Failed to Register';
             setServerError(errorMsg);
             return;
         }
-        console.log('Login success:', data);
-        navigate('/register');
+        console.log('Registration success:', data);
+
+        if (data?.session) {
+            navigate('/register'); // Will become /timetable once created
+        } else {
+            alert('Registration successful! Please check your email to confirm your account.');
+            navigate('/login');
+        }
+
     } catch (err) {
       setServerError('An unexpected error occurred. Please try again.');
     } finally {
@@ -92,12 +113,12 @@ function Login() {
 
     return (
         <div className='modal'>
-            <div className='loginModal'>
+            <div className='registerModal'>
                 <div className="iconTitle">
                     <img src={reactLogo} className="framework" alt="React logo" />
-                    <p>Log in</p>
+                    <p>Register</p>
                 </div>
-                <div className="emailPasswordFields">
+                <div className="emailPasswordConfirmFields">
                     <div className="emailField">
                         <p>Email</p>
                         <input 
@@ -122,18 +143,25 @@ function Login() {
                             <p>{errorPassword}</p>
                         )}
                     </div>
+                    <div className="confirmPasswordField">
+                        <p>Confirm Password</p>
+                        <input 
+                            type="password"
+                            value={confirmPassword}
+                            onChange={(e) => setConfirmPassword(e.target.value)}
+                            placeholder="••••••••"
+                        />
+                        {errorConfirmPassword && (
+                            <p>{errorConfirmPassword}</p>
+                        )}
+                    </div>
                 </div>
-                <div className='forgotPasswordSection'>
-                    <p>
-                        <Link to="/forgotPassword">Forgot password?</Link>
-                    </p>
-                </div>
-                <div className='loginRegister'>
-                    <button type="button" className="loginButton" onClick={handleLogin} disabled={loading}>
-                        Log in
+                <div className='registerLogin'>
+                    <button type="button" className="loginButton" onClick={handleRegister} disabled={loading}>
+                        Create Account
                     </button>
                     <p>
-                        Don't have an account? <Link to="/register">Register</Link>
+                        Already have an account? <Link to="/login">Login</Link>
                     </p>
                     {serverError && <p className="server-error">{serverError}</p>}
                 </div>
@@ -141,4 +169,4 @@ function Login() {
         </div>
     )
 }
-export default Login;
+export default Register;

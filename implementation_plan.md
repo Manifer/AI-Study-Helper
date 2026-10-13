@@ -39,7 +39,38 @@ This is a rough plan for building the AI Study Companion from start to finish. E
 
 > **Tip:** Commit at the end of every phase (or sub-step). Small, frequent commits make it easy to track progress and roll back if needed.
 
-### 0b. Set up the project structure
+### 0b. Git Branch Strategy (Aligned with Phases)
+
+Instead of dumping all work into `main`, create dedicated feature branches off `main` as you reach each phase:
+
+| Branch Name | What Gets Built On This Branch | Phase |
+|---|---|---|
+| `Authentication` *(Current)* | Login, Register, Forgot Password, Supabase Auth integration, protected routes | Phase 2 |
+| `feature/navigation-shell` | Persistent Sidebar layout, semester dropdown, AppLayout (`<Outlet />`), React Router | Phase 3 |
+| `feature/semester-onboarding` | Semester creation form (class times, rest days, daily hours), read-only past semester view | Phase 4 |
+| `feature/subject-management` | Subjects page, subject CRUD, top tabs (Summary vs Quizzes), subject card views | Phase 5 |
+| `feature/notes-upload-ai` | Upload page (`.pdf`, `.docx`, `.pptx`, `.txt`), Storage upload, LLM note summarization & glossary | Phase 6 |
+| `feature/quiz-system` | Quiz generation from summaries, MCQ taking UI, scoring, attempt logging, results view | Phase 7 |
+| `feature/mastery-system` | Subject mastery calculation (70% performance / 30% effort), decay job, progress badges | Phase 8 |
+| `feature/timetable-schedule` | 24h Mon–Sun grid, color session blocks (class/study/quiz/task), deadline banner, Edit Schedule | Phase 9 |
+| `feature/task-management` | Add Task modal (deadlines + sub-task checklists), task completion toggle, auto-slotting | Phase 10 |
+| `feature/ai-scheduler` | Scheduling engine (rest day protection, study hours allocation, missed day redistribution) | Phase 11 |
+| `feature/dashboard-gamification` | Dashboard, streak counter, streak milestone break days, weekly summary recap | Phase 12 |
+
+**Branching Workflow:**
+1. Finish the feature on your branch and commit steadily.
+2. Switch to `main`, pull latest, and merge:
+   ```bash
+   git checkout main
+   git merge <branch-name>
+   git push origin main
+   ```
+3. Create the next feature branch off updated `main`:
+   ```bash
+   git checkout -b <next-feature-branch>
+   ```
+
+### 0c. Set up the project structure
 
 - [ ] Scaffold the React frontend: `npm create vite@latest frontend -- --template react`
 - [ ] Set up the Python backend: create `backend/` folder, `python -m venv backend/venv`, activate it

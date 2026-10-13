@@ -16,11 +16,15 @@
 }
 
 .navLinkActive {
+    display: flex;
+    align-items: center;
+    gap: 5px;
     color: #135BA3;
-    background-color: #E6F1FB;
-    font-weight: bold;
+    padding: 20px;
     border-radius: 10px;
     text-decoration: none;
+    background-color: #d9ebfb;
+    font-weight: bold;
 }
 
 .navLink {

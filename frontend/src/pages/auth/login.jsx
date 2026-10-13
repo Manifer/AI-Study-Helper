@@ -82,7 +82,7 @@ function Login() {
             return;
         }
         console.log('Login success:', data);
-        navigate('/register');
+        navigate('/');
     } catch (err) {
       setServerError('An unexpected error occurred. Please try again.');
     } finally {

@@ -8,6 +8,65 @@
     min-height: 100vh;
 }
 
+.topNavSection {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
+.semesterSection {
+    padding: 16px 14px 12px 14px;
+    border-bottom: 1px solid #E2E8F0;
+    margin-bottom: 8px;
+}
+
+.semesterHeader {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.semesterIcon {
+    color: #135BA3;
+}
+
+.semesterLabel {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #64748B;
+}
+
+.semesterSelect {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid #CBD5E1;
+    background-color: #FFFFFF;
+    color: #0F172A;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    outline: none;
+    transition: all 0.2s ease;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.semesterSelect:focus {
+    border-color: #135BA3;
+    box-shadow: 0 0 0 2px rgba(19, 91, 163, 0.15);
+}
+
+.semesterSelect:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+}
+
 .navLinkGroup {
     display: flex;
     flex-direction: column;

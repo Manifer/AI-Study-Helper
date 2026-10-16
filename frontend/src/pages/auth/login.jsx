@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { supabase } from '../../lib/supabase';
 import reactLogo from '../../assets/react.svg';
 import '../../styles/pages/auth/login.css';
 
@@ -82,6 +83,18 @@ function Login() {
             return;
         }
         console.log('Login success:', data);
+
+        // Store access token and sync Supabase session
+        if (data.session?.access_token) {
+            localStorage.setItem('access_token', data.session.access_token);
+        }
+        if (data.session) {
+            await supabase.auth.setSession({
+                access_token: data.session.access_token,
+                refresh_token: data.session.refresh_token
+            });
+        }
+
         navigate('/');
     } catch (err) {
       setServerError('An unexpected error occurred. Please try again.');

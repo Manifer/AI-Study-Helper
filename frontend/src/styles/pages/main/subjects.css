@@ -1,0 +1,148 @@
+.pageDisplay {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.subjectPageTitle {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 34px;
+    font-weight: bold;
+    margin: 0;
+}
+
+.subjectPills {
+    display: flex;
+    flex-direction: row;
+    gap: 12px;
+}
+
+.subjectPill {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 16px;
+    border-radius: 30px;
+    background-color: #F3F1EC;
+    color: #333333;
+    padding: 10px 22px;
+    width: 120px;
+}
+
+.subjectPill:hover {
+    background-color: #E9E6DF;
+    color: #111111;
+}
+
+.subPillActive {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 16px;
+    border-radius: 30px;
+    font-weight: bold;
+    background-color: #1F5FA8;
+    color: #FFFFFF;
+    padding: 10px 22px;
+    width: 120px;
+}
+
+.addSubject {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 16px;
+    border: 2px solid #B9B4A8;
+    border-radius: 30px;
+    color: #555555;
+    width: 120px;
+}
+
+.addSubject:hover {
+    background-color: #EAF2FB;
+    color: #1F5FA8;
+}
+
+/* Subject banner */
+.subjectBanner {
+    background-color: #EAF2FB;
+    border: 1px solid #D3E3F5;
+    border-radius: 18px;
+    padding: 22px 28px;
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.bannerLeft {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 18px;
+}
+
+.bannerIconTile {
+    width: 56px;
+    height: 56px;
+    min-width: 56px;
+    min-height: 56px;
+    border-radius: 16px;
+    background-color: #1F5FA8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.iconSummaryQuizInfo {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.bannerSubjectName {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 26px;
+    font-weight: bold;
+    color: #111111;
+    margin: 0;
+    line-height: 1.2;
+}
+
+.bannerSubtitle {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 14px;
+    color: #555555;
+    margin: 0;
+}
+
+.bannerRight {
+    width: 260px;
+    display: flex;
+    flex-direction: column;
+}
+
+.averageQuizScoreSeparator {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.averageQuizScore {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 14px;
+    font-weight: bold;
+    color: #1F5FA8;
+    margin: 0;
+}
+
+.progressBarTrack {
+    width: 260px;
+    height: 10px;
+    background-color: #FFFFFF;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.progressBarFill {
+    height: 100%;
+    background-color: #1F5FA8;
+    border-radius: 10px;
+    transition: width 0.3s ease;
+}

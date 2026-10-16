@@ -132,7 +132,7 @@ def get_semesters(current_user = Depends(get_current_user)):
         .execute()
     )
 
-    return {"semester": response.data}
+    return {"semesters": response.data}
 
 
 @app.get("/api/subjects")
@@ -146,6 +146,57 @@ def get_subjects(semester_id: str, current_user = Depends(get_current_user)):
         .execute()
     )
     return {"subjects": response.data}
+
+@app.get("/api/summaries")
+def get_summaries(subject_id: str, current_user = Depends(get_current_user)):
+    print("Request made by user:", current_user.id)
+    
+    response = (
+        supabase.table("summaries")
+        .select("*")
+        .eq("subject_id", subject_id)
+        .order("created_at", desc=True)
+        .execute()
+    )
+    return {"summaries": response.data}
+
+@app.get("/api/quizzes")
+def get_quizzes(summary_id: str, current_user = Depends(get_current_user)):
+    print("Request made by user:", current_user.id)
+    
+    response = (
+        supabase.table("quizzes")
+        .select("*")
+        .eq("summary_id", summary_id)
+        .order("created_at", desc=True)
+        .execute()
+    )
+    return {"quizzes": response.data}
+
+@app.get("/api/quiz_questions")
+def get_quiz_questions(quiz_id: str, current_user = Depends(get_current_user)):
+    print("Request made by user:", current_user.id)
+    
+    response = (
+        supabase.table("quiz_questions")
+        .select("*")
+        .eq("quiz_id", quiz_id)
+        .order("question_number")
+        .execute()
+    )
+    return {"quiz_questions": response.data}
+
+@app.get("/api/quiz_attempts")
+def get_quiz_attempts(quiz_id: str, current_user = Depends(get_current_user)):
+    print("Request made by user:", current_user.id)
+    
+    response = (
+        supabase.table("quiz_attempts")
+        .select("*")
+        .eq("quiz_id", quiz_id)
+        .execute()
+    )
+    return {"quiz_attempts": response.data}
 
 
 # Write to table example

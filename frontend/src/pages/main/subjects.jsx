@@ -50,8 +50,11 @@ function Subjects() {
 }
 
     async function changeSummaryDisplay(subject_id) {
+        const targetSubjectId = subject_id || subject?.id;
+        if (!targetSubjectId) return;
+
         const token = localStorage.getItem('access_token');
-        const response = await fetch(`http://127.0.0.1:8000/api/summaries?subject_id=${subject_id}`, {
+        const response = await fetch(`http://127.0.0.1:8000/api/summaries?subject_id=${targetSubjectId}`, {
             method: "GET",
             headers: { 
                 "Content-Type": "application/json",
@@ -63,9 +66,12 @@ function Subjects() {
         setSummaries(list);
     }
 
-    async function changeQuizDisplay() {
+    async function changeQuizDisplay(subject_id) {
+        const targetSubjectId = subject_id || subject?.id;
+        if (!targetSubjectId) return;
+
         const token = localStorage.getItem('access_token');
-        const response = await fetch(`http://127.0.0.1:8000/api/quizzes?semester_id=${localStorage.getItem('activeSemesterId')}`, {
+        const response = await fetch(`http://127.0.0.1:8000/api/quizzes?subject_id=${targetSubjectId}`, {
             method: "GET",
             headers: { 
                 "Content-Type": "application/json",
@@ -85,7 +91,7 @@ function Subjects() {
         });
         const result2 = await response2.json();
         const list2 = result2.quiz_attempts || [];
-        setQuizAttempts(list2)
+        setQuizAttempts(list2);
     }
 
     useEffect(() => {
@@ -105,7 +111,7 @@ function Subjects() {
                 const firstSubject = list[0];
                 setSubject(firstSubject);
                 changeSummaryDisplay(firstSubject.id);
-                changeQuizDisplay();
+                changeQuizDisplay(firstSubject.id);
             }
         }
 
@@ -119,11 +125,11 @@ function Subjects() {
                 {subjects.map((sub) => (
                 <button
                     className={subject?.id === sub.id ? 'subPillActive' : 'subjectPill'}
-                    key={sub.code} 
+                    key={sub.code || sub.id} 
                     onClick={() => {
                             setSubject(sub);
                             changeSummaryDisplay(sub.id);
-                            changeQuizDisplay();
+                            changeQuizDisplay(sub.id);
                         }
                     }
                 >
@@ -141,12 +147,12 @@ function Subjects() {
                     </div>
                     <div className='iconSummaryQuizInfo'>
                         <h2 className='bannerSubjectName'>{subject?.name || 'Biology'}</h2>
-                        <p className='bannerSubtitle'>7 summaries · 7 quizzes · Last studied 2 days ago</p>
+                        <p className='bannerSubtitle'>{summaries.length} summaries · {quizzes.length} quizzes · Last studied 2 days ago</p>
                     </div>
                 </div>
                 <div className='bannerRight'>
                     <div className='averageQuizScoreSeparator'>
-                        <p className='averageQuizScore'>Average Quiz Score</p>
+                        <p className='averageQuizScore'>Subject Mastery</p>
                         <p className='averageQuizScore'>{quizScorePercentage}%</p>
                     </div>
                     <div className='progressBarTrack'>
@@ -190,9 +196,9 @@ function Subjects() {
                         {summaries.map((sum) => (
                         <button
                             className="summaryQuizCard"
-                            key={sum.code} 
+                            key={sum.id || sum.code} 
                             onClick={() => {
-                                    changeSummaryDisplay(subject.id);
+                                    changeSummaryDisplay(subject?.id);
                                 }
                             }
                         >
@@ -216,7 +222,7 @@ function Subjects() {
                                 ? Math.max(...attempts.map(a => 
                                     a.total_questions > 0 
                                         ? Math.round((a.correct_answers / a.total_questions) * 100) 
-                                        : 0
+                                        : (a.score ?? 0)
                                 ))
                                 : null;
 
@@ -225,13 +231,13 @@ function Subjects() {
                                     className="summaryQuizCard"
                                     key={quiz.id} 
                                     onClick={() => {
-                                            changeQuizDisplay();
+                                            changeQuizDisplay(subject?.id);
                                         }
                                     }
                                 >
                                     <div className='quizFormatHelper'>
                                         <CircleHelp size={24} color='#1F5FA8'/>
-                                        {highScore && (
+                                        {highScore !== null && (
                                             <span className='quizScore'>
                                                 High Score: {highScore}%
                                             </span>

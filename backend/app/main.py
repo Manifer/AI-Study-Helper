@@ -174,9 +174,27 @@ def get_quizzes(summary_id: str, current_user = Depends(get_current_user)):
     return {"quizzes": response.data}
 
 @app.get("/api/quizzes")
-def get_quizzes(semester_id: str = None, current_user = Depends(get_current_user)):
+def get_quizzes(subject_id: str = None, semester_id: str = None, current_user = Depends(get_current_user)):
     print("Request made by user:", current_user.id)
     
+    # 1. Filter by specific subject
+    if subject_id:
+        summaries_resp = supabase.table("summaries").select("id").eq("subject_id", subject_id).execute()
+        summary_ids = [s["id"] for s in (summaries_resp.data or [])]
+        
+        if not summary_ids:
+            return {"quizzes": []}
+            
+        response = (
+            supabase.table("quizzes")
+            .select("*")
+            .in_("summary_id", summary_ids)
+            .order("created_at", desc=True)
+            .execute()
+        )
+        return {"quizzes": response.data}
+
+    # 2. Filter by whole semester
     if semester_id:
         subjects_resp = supabase.table("subjects").select("id").eq("semester_id", semester_id).execute()
         subject_ids = [s["id"] for s in (subjects_resp.data or [])]

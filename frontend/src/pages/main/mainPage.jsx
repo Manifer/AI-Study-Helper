@@ -1,14 +1,16 @@
 import { Outlet } from 'react-router-dom';
 import NavigationBar from '../../components/navigationBar';
+import '../../styles/pages/main/mainPage.css';
 
 function MainPage() {
   return (
-    <div style={{ display: 'flex', minHeight: '100vh' }}>
+    <div className="mainLayout">
       <NavigationBar />
-      <main style={{ flex: 1, padding: '24px' }}>
+      <main className="mainContent">
         <Outlet />
       </main>
     </div>
   );
 }
-export default MainPage
+
+export default MainPage;

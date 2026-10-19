@@ -5,7 +5,9 @@
     background-color: #F2F1EC;
     width: 14%;
     border-radius: 4px;
-    min-height: 100vh;
+    height: 100vh;
+    box-sizing: border-box; 
+    flex-shrink: 0;
 }
 
 .topNavSection {

@@ -160,7 +160,7 @@ def get_summaries(subject_id: str, current_user = Depends(get_current_user)):
     )
     return {"summaries": response.data}
 
-@app.get("/api/quizzes")
+@app.get("/api/quiz")
 def get_quizzes(summary_id: str, current_user = Depends(get_current_user)):
     print("Request made by user:", current_user.id)
     
@@ -168,6 +168,40 @@ def get_quizzes(summary_id: str, current_user = Depends(get_current_user)):
         supabase.table("quizzes")
         .select("*")
         .eq("summary_id", summary_id)
+        .order("created_at", desc=True)
+        .execute()
+    )
+    return {"quizzes": response.data}
+
+@app.get("/api/quizzes")
+def get_quizzes(semester_id: str = None, current_user = Depends(get_current_user)):
+    print("Request made by user:", current_user.id)
+    
+    if semester_id:
+        subjects_resp = supabase.table("subjects").select("id").eq("semester_id", semester_id).execute()
+        subject_ids = [s["id"] for s in (subjects_resp.data or [])]
+        
+        if not subject_ids:
+            return {"quizzes": []}
+            
+        summaries_resp = supabase.table("summaries").select("id").in_("subject_id", subject_ids).execute()
+        summary_ids = [s["id"] for s in (summaries_resp.data or [])]
+        
+        if not summary_ids:
+            return {"quizzes": []}
+            
+        response = (
+            supabase.table("quizzes")
+            .select("*")
+            .in_("summary_id", summary_ids)
+            .order("created_at", desc=True)
+            .execute()
+        )
+        return {"quizzes": response.data}
+
+    response = (
+        supabase.table("quizzes")
+        .select("*")
         .order("created_at", desc=True)
         .execute()
     )
@@ -187,13 +221,12 @@ def get_quiz_questions(quiz_id: str, current_user = Depends(get_current_user)):
     return {"quiz_questions": response.data}
 
 @app.get("/api/quiz_attempts")
-def get_quiz_attempts(quiz_id: str, current_user = Depends(get_current_user)):
+def get_quiz_attempts(current_user = Depends(get_current_user)):
     print("Request made by user:", current_user.id)
     
     response = (
         supabase.table("quiz_attempts")
         .select("*")
-        .eq("quiz_id", quiz_id)
         .execute()
     )
     return {"quiz_attempts": response.data}

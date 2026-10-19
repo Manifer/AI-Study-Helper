@@ -1,7 +1,8 @@
 .pageDisplay {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 22px;
+    padding-left: 10px;
 }
 
 .subjectPageTitle {
@@ -145,4 +146,147 @@
     background-color: #1F5FA8;
     border-radius: 10px;
     transition: width 0.3s ease;
+}
+
+.filterSeachContainer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.tabContainer {
+  display: inline-flex;
+  background-color: #F3F1EC;
+  padding: 5px;
+  border-radius: 14px;
+  gap: 4px;
+}
+
+.tabInactive {
+  background: transparent;
+  color: #555555;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 28px;
+  font-family: Georgia, 'Times New Roman', Times, serif;
+  font-size: 15px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tabActive {
+  background-color: #FFFFFF;
+  color: #1F5FA8;
+  font-weight: bold;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  border: none;
+  border-radius: 10px;
+  padding: 10px 28px;
+  font-family: Georgia, 'Times New Roman', Times, serif;
+  font-size: 15px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.searchFilterBox {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.searchBarBox {
+    display: inline-flex;
+    align-items: center;
+    background-color: #F3F1EC;
+    padding: 11px 20px;
+    border-radius: 14px;
+    gap: 4px;
+}
+
+.searchBar {
+    border: none;
+    outline: none;
+    background-color: transparent;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+}
+
+.filterButton {
+    background-color: #F3F1EC;
+    color: #555555;
+    padding: 11px 13px;
+    border: none;
+    cursor: pointer;
+    border-radius: 14px;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    width: 110px;
+}
+
+.cardGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 24px;
+}
+
+.uploadDocument {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    gap: 5px;
+    background-color: #D9E8F7;
+    color: #1F5FA8;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    border-radius: 14px;
+    border: none;
+    width: 248px;
+    height: 150px;
+    cursor: pointer;
+}
+
+.summaryQuizCard {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: start;
+    text-align: start;
+    padding: 10px;
+    color: #111111;
+    background-color: #F0EDE5;
+    border: #D6D1C4;
+    border-radius: 14px;
+    width: 248px;
+    height: 150px;
+    cursor: pointer;
+}
+
+.summaryQuizTitle {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+.summaryQuizDate {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 13px;
+    color: #555555; 
+}
+
+.quizFormatHelper {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+}
+
+.quizSummaryTag {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 13px;
+    color: #555555; 
+    max-width: 100px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.quizScore {
+    font-weight: bold;
 }

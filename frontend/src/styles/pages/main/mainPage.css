@@ -1,0 +1,13 @@
+.mainLayout {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.mainContent {
+  flex: 1;
+  padding: 24px;
+  height: 100vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+}

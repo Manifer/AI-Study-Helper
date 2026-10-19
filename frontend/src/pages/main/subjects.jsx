@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, Search, Upload, File, CircleHelp  } from 'lucide-react';
 import '../../styles/pages/main/subjects.css'
 
-// Helper function to calculate average quiz score percentage
 function calculateAverageQuizScore(scores) {
     if (!scores || scores.length === 0) return 0;
     const total = scores.reduce((sum, item) => {
@@ -20,25 +19,93 @@ function Subjects() {
     const [subject, setSubject] = useState(null); //for individual subject
     const [subjects, setSubjects] = useState([]); //for subject list
     const [summaries, setSummaries] = useState([]);
-    
+    const [quizzes, setQuizzes] = useState([]);
+    const [quizAttempts, setQuizAttempts] = useState([]);
+
+    const [activeTab, setActiveTab] = useState("summaries");
+
+    const [searchText, setSearchText] = useState();
+    const [filterValue, setFilterValue] = useState("Newest");
     const [quizScores, setQuizScores] = useState([67]);
+
     const quizScorePercentage = calculateAverageQuizScore(quizScores);
+
+    const filterDate = () => {
+        if (filterValue === "Newest") {
+            setFilterValue("Oldest")
+        }
+        else {
+            setFilterValue("Newest")
+        }
+    }
+
+    const formatDate = (isoString) => {
+    if (!isoString) return '';
+    const date = new Date(isoString);
+    return date.toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric'
+    });
+}
+
+    async function changeSummaryDisplay(subject_id) {
+        const token = localStorage.getItem('access_token');
+        const response = await fetch(`http://127.0.0.1:8000/api/summaries?subject_id=${subject_id}`, {
+            method: "GET",
+            headers: { 
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${token}`
+            }
+        });
+        const result = await response.json();
+        const list = result.summaries || [];
+        setSummaries(list);
+    }
+
+    async function changeQuizDisplay() {
+        const token = localStorage.getItem('access_token');
+        const response = await fetch(`http://127.0.0.1:8000/api/quizzes?semester_id=${localStorage.getItem('activeSemesterId')}`, {
+            method: "GET",
+            headers: { 
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${token}`
+            }
+        });
+        const result = await response.json();
+        const list = result.quizzes || [];
+        setQuizzes(list);
+
+        const response2 = await fetch(`http://127.0.0.1:8000/api/quiz_attempts`, {
+            method: "GET",
+            headers: { 
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${token}`
+            }
+        });
+        const result2 = await response2.json();
+        const list2 = result2.quiz_attempts || [];
+        setQuizAttempts(list2)
+    }
 
     useEffect(() => {
         async function loadData() {
             const token = localStorage.getItem('access_token');
-            let response = await fetch(`http://127.0.0.1:8000/api/subjects?semester_id=${localStorage.getItem('activeSemesterId')}`, {
+            const response = await fetch(`http://127.0.0.1:8000/api/subjects?semester_id=${localStorage.getItem('activeSemesterId')}`, {
                 method: "GET",
                 headers: { 
                     "Content-Type": "application/json",
                     "Authorization": `Bearer ${token}`
                 }
             });
-            let result = await response.json();
+            const result = await response.json();
             const list = result.subjects || [];
             setSubjects(list);
             if (list.length > 0) {
-                setSubject((prev) => (prev?.id ? prev : list[0]));
+                const firstSubject = list[0];
+                setSubject(firstSubject);
+                changeSummaryDisplay(firstSubject.id);
+                changeQuizDisplay();
             }
         }
 
@@ -53,7 +120,12 @@ function Subjects() {
                 <button
                     className={subject?.id === sub.id ? 'subPillActive' : 'subjectPill'}
                     key={sub.code} 
-                    onClick={() => setSubject(sub)}
+                    onClick={() => {
+                            setSubject(sub);
+                            changeSummaryDisplay(sub.id);
+                            changeQuizDisplay();
+                        }
+                    }
                 >
                     {sub.name}
                 </button>
@@ -62,7 +134,6 @@ function Subjects() {
                     + Add Subject
                 </button>
             </div>
-            {/* subject information */}
             <div className='subjectBanner'>
                 <div className='bannerLeft'>
                     <div className='bannerIconTile'>
@@ -87,18 +158,100 @@ function Subjects() {
                 </div>
             </div>
             {/* summary quiz swapper and filters */}
-            <div>
-                <div>
-
+            <div className='filterSeachContainer'>
+                <div className='tabContainer'>
+                    <button className={activeTab === "summaries" ? 'tabActive': 'tabInactive'} onClick={() => setActiveTab("summaries")}>
+                        Summaries
+                    </button>
+                    <button className={activeTab === "quizzes" ? 'tabActive': 'tabInactive'} onClick={() => setActiveTab("quizzes")}>
+                        Quizzes
+                    </button>
                 </div>
-                <div>
-
+                <div className='searchFilterBox'>
+                    <div className='searchBarBox'>
+                        <Search size={18} color="#777777" />
+                        <input 
+                            type="text"
+                            value={searchText}
+                            onChange={(e) => setSearchText(e.target.value)}
+                            placeholder="Search"
+                            className='searchBar'  
+                        />
+                    </div>
+                    <button className='filterButton' onClick={() => filterDate()}>
+                        Filter: {filterValue}
+                    </button>
                 </div>
             </div>
-            {/* need and if condition here to check if it should be displaying subjects or quizzes */}
-            {/* then display the appropriate cards and then display upload document button card*/}
             <div>
+                {
+                   activeTab === "summaries" ? (
+                    <div className='cardGrid'>
+                        {summaries.map((sum) => (
+                        <button
+                            className="summaryQuizCard"
+                            key={sum.code} 
+                            onClick={() => {
+                                    changeSummaryDisplay(subject.id);
+                                }
+                            }
+                        >
+                            <File size={24} color='#1F5FA8'/>
+                            <span className='summaryQuizTitle'>{sum.title}</span>
+                            <span className='summaryQuizDate'>{formatDate(sum.created_at)}</span>
+                        </button>
+                        ))}
+                        <button className='uploadDocument'>
+                            <Upload size={24} />
+                            <span>Upload Document</span>
+                        </button>
+                    </div>
+                   ):(
+                    <div className='cardGrid'>
+                        {quizzes.map((quiz) => {
+                            const relatedSummary = summaries.find((s) => s.id === quiz.summary_id);
+                            const attempts = quizAttempts.filter((q) => q.quiz_id === quiz.id);
 
+                            const highScore = attempts.length > 0 
+                                ? Math.max(...attempts.map(a => 
+                                    a.total_questions > 0 
+                                        ? Math.round((a.correct_answers / a.total_questions) * 100) 
+                                        : 0
+                                ))
+                                : null;
+
+                            return(
+                                <button
+                                    className="summaryQuizCard"
+                                    key={quiz.id} 
+                                    onClick={() => {
+                                            changeQuizDisplay();
+                                        }
+                                    }
+                                >
+                                    <div className='quizFormatHelper'>
+                                        <CircleHelp size={24} color='#1F5FA8'/>
+                                        {highScore && (
+                                            <span className='quizScore'>
+                                                High Score: {highScore}%
+                                            </span>
+                                        )}
+                                    </div>
+                                    <span className='summaryQuizTitle'>{quiz.title}</span>
+                                    <div className='quizFormatHelper'>
+                                        <span className='summaryQuizDate'>{formatDate(quiz.created_at)}</span>
+                                        {relatedSummary && (
+                                            <span className='quizSummaryTag'>
+                                                {relatedSummary.title}
+                                            </span>
+                                        )}
+                                    </div>
+                                </button>
+                            )
+                        })}
+                    </div>
+                   ) 
+                }
             </div>
         </div>
     )

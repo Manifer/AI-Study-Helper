@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { BookOpen, Search, Upload, File, CircleHelp  } from 'lucide-react';
+import SummaryPopup from '../../components/summaryPopup.jsx'
 import '../../styles/pages/main/subjects.css'
 
 function calculateAverageQuizScore(scores) {
@@ -22,6 +23,11 @@ function Subjects() {
     const [quizzes, setQuizzes] = useState([]);
     const [quizAttempts, setQuizAttempts] = useState([]);
 
+    const [summaryPopupStatus, setSummaryPopupStatus] = useState(false);
+    const [selectedSummary, setSelectedSummary] = useState(null);
+    const [quizPopupStatus, setQuizPopupStatus] = useState(false);
+    const [selectedQuiz, setSelectedQuiz] = useState(null);
+
     const [activeTab, setActiveTab] = useState("summaries");
 
     const [searchText, setSearchText] = useState();
@@ -33,9 +39,13 @@ function Subjects() {
     const filterDate = () => {
         if (filterValue === "Newest") {
             setFilterValue("Oldest")
+            summaries.reverse();
+            quizzes.reverse();
         }
         else {
             setFilterValue("Newest")
+            summaries.reverse();
+            quizzes.reverse();
         }
     }
 
@@ -120,6 +130,19 @@ function Subjects() {
 
     return(
         <div className='pageDisplay'>
+            {summaryPopupStatus && (
+                <div>
+                    <SummaryPopup
+                        title={selectedSummary.title}
+                        subject={subject.name}
+                        date={formatDate(selectedSummary.created_at)} 
+                        overview={selectedSummary.overview}
+                        glossary={selectedSummary.glossary}
+                        keyConcepts={selectedSummary.key_concepts}
+                        onClose={() => setSummaryPopupStatus(false)}
+                    />
+                </div>
+            )}
             <p className='subjectPageTitle'>Subjects</p>
             <div className='subjectPills'>
                 {subjects.map((sub) => (
@@ -198,7 +221,8 @@ function Subjects() {
                             className="summaryQuizCard"
                             key={sum.id || sum.code} 
                             onClick={() => {
-                                    changeSummaryDisplay(subject?.id);
+                                    setSummaryPopupStatus(true);
+                                    setSelectedSummary(sum);
                                 }
                             }
                         >
@@ -231,7 +255,8 @@ function Subjects() {
                                     className="summaryQuizCard"
                                     key={quiz.id} 
                                     onClick={() => {
-                                            changeQuizDisplay(subject?.id);
+                                            setQuizPopupStatus(true);
+                                            setSelectedQuiz(quiz);
                                         }
                                     }
                                 >

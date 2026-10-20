@@ -6,6 +6,10 @@ from pydantic import BaseModel, EmailStr
 from supabase import create_client, Client
 from dotenv import load_dotenv
 
+# ==============================================================================
+# 1. SETUP & CONFIGURATION
+# ==============================================================================
+
 # Ensure .env is always loaded regardless of current working directory
 env_path = Path(__file__).resolve().parent.parent / ".env"
 load_dotenv(dotenv_path=env_path)
@@ -30,6 +34,33 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+# ==============================================================================
+# 2. SHARED AUTH HELPER (Used across all protected endpoints)
+# ==============================================================================
+
+def get_current_user(authorization: str = Header(None)):
+    """Validates the Supabase Bearer token and returns the authenticated user."""
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Authentication required")
+    
+    token = authorization.split(" ")[1]
+    try:
+        user_response = supabase.auth.get_user(token)
+        return user_response.user 
+    except Exception:
+        raise HTTPException(status_code=401, detail="Invalid session")
+
+
+# ==============================================================================
+# 3. AUTHENTICATION
+#    Used in: 
+#      - frontend/src/pages/auth/login.jsx
+#      - frontend/src/pages/auth/register.jsx
+#      - frontend/src/pages/auth/forgotPassword.jsx
+#      - frontend/src/pages/auth/resetPassword.jsx
+# ==============================================================================
+
 class LoginRegister(BaseModel):
     email: str
     password: str
@@ -43,6 +74,7 @@ class ResetPassword(BaseModel):
 
 @app.post("/api/auth/login", tags=["Auth"])
 def login(payload: LoginRegister):
+    """Logs in a user via Supabase Auth (used by login.jsx)."""
     try:
         response = supabase.auth.sign_in_with_password({
             "email": payload.email,
@@ -61,6 +93,7 @@ def login(payload: LoginRegister):
 
 @app.post("/api/auth/register", status_code=status.HTTP_201_CREATED, tags=["Auth"])
 def register(payload: LoginRegister):
+    """Registers a new user via Supabase Auth (used by register.jsx)."""
     try:
         response = supabase.auth.sign_up({
             "email": payload.email,
@@ -79,6 +112,7 @@ def register(payload: LoginRegister):
 
 @app.post("/api/auth/forgot-password", tags=["Auth"])
 def forgotPassword(payload: ForgotPassword):
+    """Sends a password reset email (used by forgotPassword.jsx)."""
     try:
         supabase.auth.reset_password_for_email(
             payload.email,
@@ -95,6 +129,7 @@ def forgotPassword(payload: ForgotPassword):
 
 @app.post("/api/auth/reset-password", tags=["Auth"])
 def resetPassword(payload: ResetPassword):
+    """Updates the user password from the reset link (used by resetPassword.jsx)."""
     try:
         supabase.auth.set_session(payload.access_token, "")
         supabase.auth.update_user({
@@ -110,19 +145,14 @@ def resetPassword(payload: ResetPassword):
         )
 
 
-def get_current_user(authorization: str = Header(None)):
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Authentication required")
-    
-    token = authorization.split(" ")[1]
-    try:
-        user_response = supabase.auth.get_user(token)
-        return user_response.user 
-    except Exception:
-        raise HTTPException(status_code=401, detail="Invalid session")
+# ==============================================================================
+# 4. NAVIGATION BAR & SEMESTERS
+#    Used in: frontend/src/components/navigationBar.jsx
+# ==============================================================================
 
-@app.get("/api/semesters")
+@app.get("/api/semesters", tags=["Semesters"])
 def get_semesters(current_user = Depends(get_current_user)):
+    """Fetches all semesters belonging to the logged-in user (used by navigationBar.jsx)."""
     print("Request made by user:", current_user.id)
 
     response = (
@@ -131,12 +161,17 @@ def get_semesters(current_user = Depends(get_current_user)):
         .eq("user_id", current_user.id)
         .execute()
     )
-
     return {"semesters": response.data}
 
 
-@app.get("/api/subjects")
+# ==============================================================================
+# 5. SUBJECTS PAGE
+#    Used in: frontend/src/pages/main/subjects.jsx
+# ==============================================================================
+
+@app.get("/api/subjects", tags=["Subjects"])
 def get_subjects(semester_id: str, current_user = Depends(get_current_user)):
+    """Fetches subjects for a specific semester (used by subjects.jsx)."""
     print("Request made by user:", current_user.id)
     
     response = (
@@ -147,8 +182,9 @@ def get_subjects(semester_id: str, current_user = Depends(get_current_user)):
     )
     return {"subjects": response.data}
 
-@app.get("/api/summaries")
+@app.get("/api/summaries", tags=["Summaries"])
 def get_summaries(subject_id: str, current_user = Depends(get_current_user)):
+    """Fetches all summaries for a specific subject (used by subjects.jsx)."""
     print("Request made by user:", current_user.id)
     
     response = (
@@ -160,21 +196,12 @@ def get_summaries(subject_id: str, current_user = Depends(get_current_user)):
     )
     return {"summaries": response.data}
 
-@app.get("/api/quiz")
-def get_quizzes(summary_id: str, current_user = Depends(get_current_user)):
-    print("Request made by user:", current_user.id)
-    
-    response = (
-        supabase.table("quizzes")
-        .select("*")
-        .eq("summary_id", summary_id)
-        .order("created_at", desc=True)
-        .execute()
-    )
-    return {"quizzes": response.data}
-
-@app.get("/api/quizzes")
+@app.get("/api/quizzes", tags=["Quizzes"])
 def get_quizzes(subject_id: str = None, semester_id: str = None, current_user = Depends(get_current_user)):
+    """
+    Fetches quizzes filtered by either subject_id or semester_id (used by subjects.jsx).
+    Maps subject_id -> summaries -> quizzes.
+    """
     print("Request made by user:", current_user.id)
     
     # 1. Filter by specific subject
@@ -217,6 +244,7 @@ def get_quizzes(subject_id: str = None, semester_id: str = None, current_user = 
         )
         return {"quizzes": response.data}
 
+    # 3. Fallback: all quizzes
     response = (
         supabase.table("quizzes")
         .select("*")
@@ -225,8 +253,49 @@ def get_quizzes(subject_id: str = None, semester_id: str = None, current_user = 
     )
     return {"quizzes": response.data}
 
-@app.get("/api/quiz_questions")
+@app.get("/api/quiz_attempts", tags=["Quizzes"])
+def get_quiz_attempts(current_user = Depends(get_current_user)):
+    """Fetches quiz attempts to calculate high scores (used by subjects.jsx)."""
+    print("Request made by user:", current_user.id)
+    
+    response = (
+        supabase.table("quiz_attempts")
+        .select("*")
+        .execute()
+    )
+    return {"quiz_attempts": response.data}
+
+
+# ==============================================================================
+# 6. SUMMARY POPUP / MODAL
+#    Used in: Summary popup / details modal
+# ==============================================================================
+
+# (Add your summary popup endpoints here)
+
+
+# ==============================================================================
+# 7. QUIZ DETAIL & QUESTIONS
+#    Used in: Quiz taking flow / modals (upcoming quiz features)
+# ==============================================================================
+
+@app.get("/api/quiz", tags=["Quizzes"])
+def get_quiz_by_summary(summary_id: str, current_user = Depends(get_current_user)):
+    """Fetches a quiz associated with a specific summary."""
+    print("Request made by user:", current_user.id)
+    
+    response = (
+        supabase.table("quizzes")
+        .select("*")
+        .eq("summary_id", summary_id)
+        .order("created_at", desc=True)
+        .execute()
+    )
+    return {"quizzes": response.data}
+
+@app.get("/api/quiz_questions", tags=["Quizzes"])
 def get_quiz_questions(quiz_id: str, current_user = Depends(get_current_user)):
+    """Fetches ordered questions and options for taking a quiz."""
     print("Request made by user:", current_user.id)
     
     response = (
@@ -238,49 +307,32 @@ def get_quiz_questions(quiz_id: str, current_user = Depends(get_current_user)):
     )
     return {"quiz_questions": response.data}
 
-@app.get("/api/quiz_attempts")
-def get_quiz_attempts(current_user = Depends(get_current_user)):
-    print("Request made by user:", current_user.id)
-    
-    response = (
-        supabase.table("quiz_attempts")
-        .select("*")
-        .execute()
-    )
-    return {"quiz_attempts": response.data}
 
+# ==============================================================================
+# 8. EXAMPLE MUTATIONS (Reference for creating resources)
+# ==============================================================================
 
-# Write to table example
 # class CreateQuizPayload(BaseModel):
 #     summary_id: str
 #     title: str
 
-# # 2. Define the POST route
 # @app.post("/api/quizzes", status_code=status.HTTP_201_CREATED, tags=["Quizzes"])
 # def create_quiz(payload: CreateQuizPayload):
 #     try:
-#         # Prepare the dictionary to insert into the database
 #         quiz_data = {
 #             "summary_id": payload.summary_id,
 #             "title": payload.title
 #         }
-        
-#         # 3. Insert into Supabase table
 #         response = supabase.table("quizzes").insert(quiz_data).execute()
-        
-#         # 4. Check if the row was created
 #         if not response.data:
 #             raise HTTPException(
 #                 status_code=status.HTTP_400_BAD_REQUEST,
 #                 detail="Could not insert quiz record."
 #             )
-            
-#         # Return the newly created record back to the frontend
 #         return {
 #             "message": "Quiz created successfully",
 #             "quiz": response.data[0]
 #         }
-        
 #     except Exception as e:
 #         raise HTTPException(
 #             status_code=status.HTTP_400_BAD_REQUEST,

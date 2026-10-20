@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { BookOpen, Search, Upload, File, CircleHelp  } from 'lucide-react';
 import SummaryPopup from '../../components/summaryPopup.jsx'
+import QuizInfoPopup from '../../components/quizInfoPopup.jsx'
+import { formatDate } from '../../utils/formatDate';
 import '../../styles/pages/main/subjects.css'
 
 function calculateAverageQuizScore(scores) {
@@ -25,8 +27,11 @@ function Subjects() {
 
     const [summaryPopupStatus, setSummaryPopupStatus] = useState(false);
     const [selectedSummary, setSelectedSummary] = useState(null);
-    const [quizPopupStatus, setQuizPopupStatus] = useState(false);
+
+    const [quizInfoPopupStatus, setQuizInfoPopupStatus] = useState(false);
     const [selectedQuiz, setSelectedQuiz] = useState(null);
+    const [selectedQuizAttempt, setSelectedQuizAttempt] = useState(null);
+    const [selectedQuizSummary, setSelectedQuizSummary] = useState(null);
 
     const [activeTab, setActiveTab] = useState("summaries");
 
@@ -48,16 +53,6 @@ function Subjects() {
             quizzes.reverse();
         }
     }
-
-    const formatDate = (isoString) => {
-    if (!isoString) return '';
-    const date = new Date(isoString);
-    return date.toLocaleDateString('en-GB', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric'
-    });
-}
 
     async function changeSummaryDisplay(subject_id) {
         const targetSubjectId = subject_id || subject?.id;
@@ -140,6 +135,18 @@ function Subjects() {
                         glossary={selectedSummary.glossary}
                         keyConcepts={selectedSummary.key_concepts}
                         onClose={() => setSummaryPopupStatus(false)}
+                    />
+                </div>
+            )}
+            {quizInfoPopupStatus && (
+                <div>
+                    <QuizInfoPopup
+                        title={selectedQuiz.title}
+                        subject={subject.name}
+                        attempts={selectedQuizAttempt}
+                        date={formatDate(selectedQuiz.created_at)}
+                        summary={selectedQuizSummary.title}
+                        onClose={() => setQuizInfoPopupStatus(false)}
                     />
                 </div>
             )}
@@ -255,8 +262,10 @@ function Subjects() {
                                     className="summaryQuizCard"
                                     key={quiz.id} 
                                     onClick={() => {
-                                            setQuizPopupStatus(true);
+                                            setQuizInfoPopupStatus(true);
                                             setSelectedQuiz(quiz);
+                                            setSelectedQuizAttempt(attempts);
+                                            setSelectedQuizSummary(relatedSummary);
                                         }
                                     }
                                 >

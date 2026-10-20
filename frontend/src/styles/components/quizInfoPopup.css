@@ -1,0 +1,255 @@
+.quizModalBackdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: rgba(0, 0, 0, 0.4);
+    display: flex;
+    justify-content: center;  
+    align-items: center;       
+    z-index: 1000;
+}
+
+.quizInfoPopupCard {
+    width: 50%;
+    height: 85vh;  
+    background-color: #FFFFFF;
+    border-radius: 20px;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+}
+
+.quizHeader {
+    display: flex;
+    flex-direction: column;
+    padding-top: 20px;
+    padding-left: 20px;
+    padding-right: 20px;
+    padding-bottom: 8px;
+    border-bottom: #F7F5F0 3px solid;
+}
+
+.headerRow {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.titleIcon {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
+}
+
+.quizTitle {
+    font-family: inherit;
+    font-size: 30px;
+    font-weight: bold;
+    color: #111111;
+    margin: 0;
+}
+
+.headerButtonPen {
+    border: none;
+    background-color: transparent;
+    cursor: pointer;
+}
+
+.headerButtonClose {
+    border: none;
+    background-color: transparent;
+    cursor: pointer;
+}
+
+.headerButtonPen:hover {
+    color: blue;
+}
+
+.headerButtonClose:hover {
+    color: red;
+}
+
+.quizSubject {
+    font-family: inherit;
+    font-size: 14px;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    color: #666666;
+    margin-top: 6px;
+    margin-bottom: 0;
+}
+
+.quizBody {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 32px 44px;
+    background-color: white;
+    overflow-y: auto;
+    height: 65%;
+}
+
+.noQuestionsCreatedContainer {
+    display: flex;
+    flex-direction: row;
+    gap: 20px;
+}
+
+.noQuestionsCreated {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 320px;
+    background-color: #F7F5F0;
+    border-radius: 14px;
+    padding: 16px 20px;
+}
+
+.tileTitle {
+    font-size: 13px;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    color: #666666;
+    margin: 0;
+}
+
+.tileValue {
+    font-size: 22px;
+    font-weight: bold;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    color: #111111;
+    margin: 2px;
+}
+
+.generatedFromContainer {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+}
+
+.generateFrom {
+    font-size: 14px; 
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    color: #666666;
+    margin: 0;
+}
+
+.source {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    background-color: #EAF2FB;
+    border-radius: 12px;
+    padding: 1px 6px;
+    font-size: 14px;
+    font-weight: bold;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    color: #1F5FA8;
+    margin: 0;
+}
+
+.attemptRow {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.attemptTitle {
+    font-size: 18px;
+    font-weight: bold;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    margin: 0;
+}
+
+.attemptCount {
+    font-size: 14px;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    color: #666666;
+    margin: 0;
+}
+
+.attemptHistoryList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.attemptCard {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    border: #F7F5F0 2px solid;
+    border-radius: 14px;
+    padding: 5px 10px;
+}
+
+.attemptCardTitle {
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.attemptCardDate {
+    font-size: 14px;
+    color: #666666;
+    margin-top: 3px
+}
+
+.attemptCardScore {
+    background-color: #D9E8F7;
+    color: #1F5FA8;
+    font-size: 15px;
+    font-weight: bold;
+    padding: 6px 14px;
+    border-radius: 999px;
+}
+
+.quizFooter {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0px 30px;
+}
+
+.deleteQuiz {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
+    width: 155px;
+    border: #F7F5F0 2px solid;
+    border-radius: 12px;
+    padding: 12px 24px;
+    font-size: 16px;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    color: #B3261E;
+}
+
+.startQuiz {
+    background-color: #1F5FA8;
+    border: #1F5FA8 1px solid;
+    border-radius: 12px;
+    width: 155px;
+    padding: 12px 24px;
+    font-size: 16px;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    color: white;
+}
+
+.deleteQuiz:hover {
+    background-color: #FDF2F2;
+    border-color: #FCA5A5;
+    color: #991B1B;
+}
+
+.startQuiz:hover {
+    background-color: #184D88;
+    border-color: #184D88;
+    box-shadow: 0 4px 14px rgba(31, 95, 168, 0.3);
+}
+

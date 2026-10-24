@@ -2,7 +2,7 @@ import '../styles/components/quizInfoPopup.css'
 import { PencilLine, CircleX, File, Trash } from 'lucide-react';
 import { formatDate } from '../utils/formatDate';
 
-function QuizInfoPopup({title, subject, attempts = [], date, summary, onClose}) {
+function QuizInfoPopup({title, subject, attempts = [], questionsCount, date, summary, onClose}) {
 
     return(
         // backdrop
@@ -30,7 +30,7 @@ function QuizInfoPopup({title, subject, attempts = [], date, summary, onClose}) 
                     <div className='noQuestionsCreatedContainer'>
                         <div className='noQuestionsCreated'>
                             <p className='tileTitle'>Questions</p>
-                            <p className='tileValue'>{attempts[0]?.total_questions ?? '-'}</p>
+                            <p className='tileValue'>{questionsCount > 0 ? questionsCount : (attempts[0]?.total_questions ?? '-')}</p>
                         </div>
                         <div className='noQuestionsCreated'>
                             <p className='tileTitle'>Created</p>

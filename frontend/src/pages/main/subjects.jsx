@@ -19,11 +19,9 @@ function calculateAverageQuizScore(scores) {
 
 function Subjects() {
 
-    const [subject, setSubject] = useState(null); //for individual subject
-    const [subjects, setSubjects] = useState([]); //for subject list
-    const [summaries, setSummaries] = useState([]);
-    const [quizzes, setQuizzes] = useState([]);
-    const [quizAttempts, setQuizAttempts] = useState([]);
+    const [subject, setSubject] = useState(null); // for individual subject
+    const [subjects, setSubjects] = useState([]); // for subject list
+    const [cache, setCache] = useState({});       // cache: { [subjectId]: { summaries: [], quizzes: [], quizAttempts: [], quizQuestions: [] } }
 
     const [summaryPopupStatus, setSummaryPopupStatus] = useState(false);
     const [selectedSummary, setSelectedSummary] = useState(null);
@@ -41,83 +39,84 @@ function Subjects() {
 
     const quizScorePercentage = calculateAverageQuizScore(quizScores);
 
+    const rawSummaries = cache[subject?.id]?.summaries || [];
+    const rawQuizzes = cache[subject?.id]?.quizzes || [];
+    const quizAttempts = cache[subject?.id]?.quizAttempts || [];
+    const quizQuestions = cache[subject?.id]?.quizQuestions || [];
+
+    const summaries = filterValue === "Oldest" ? [...rawSummaries].reverse() : rawSummaries;
+    const quizzes = filterValue === "Oldest" ? [...rawQuizzes].reverse() : rawQuizzes;
+
     const filterDate = () => {
-        if (filterValue === "Newest") {
-            setFilterValue("Oldest")
-            summaries.reverse();
-            quizzes.reverse();
-        }
-        else {
-            setFilterValue("Newest")
-            summaries.reverse();
-            quizzes.reverse();
-        }
-    }
-
-    async function changeSummaryDisplay(subject_id) {
-        const targetSubjectId = subject_id || subject?.id;
-        if (!targetSubjectId) return;
-
-        const token = localStorage.getItem('access_token');
-        const response = await fetch(`http://127.0.0.1:8000/api/summaries?subject_id=${targetSubjectId}`, {
-            method: "GET",
-            headers: { 
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${token}`
-            }
-        });
-        const result = await response.json();
-        const list = result.summaries || [];
-        setSummaries(list);
-    }
-
-    async function changeQuizDisplay(subject_id) {
-        const targetSubjectId = subject_id || subject?.id;
-        if (!targetSubjectId) return;
-
-        const token = localStorage.getItem('access_token');
-        const response = await fetch(`http://127.0.0.1:8000/api/quizzes?subject_id=${targetSubjectId}`, {
-            method: "GET",
-            headers: { 
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${token}`
-            }
-        });
-        const result = await response.json();
-        const list = result.quizzes || [];
-        setQuizzes(list);
-
-        const response2 = await fetch(`http://127.0.0.1:8000/api/quiz_attempts`, {
-            method: "GET",
-            headers: { 
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${token}`
-            }
-        });
-        const result2 = await response2.json();
-        const list2 = result2.quiz_attempts || [];
-        setQuizAttempts(list2);
-    }
+        setFilterValue(prev => (prev === "Newest" ? "Oldest" : "Newest"));
+    };
 
     useEffect(() => {
         async function loadData() {
             const token = localStorage.getItem('access_token');
-            const response = await fetch(`http://127.0.0.1:8000/api/subjects?semester_id=${localStorage.getItem('activeSemesterId')}`, {
+            const subRes = await fetch(`http://127.0.0.1:8000/api/subjects?semester_id=${localStorage.getItem('activeSemesterId')}`, {
                 method: "GET",
                 headers: { 
                     "Content-Type": "application/json",
                     "Authorization": `Bearer ${token}`
                 }
             });
-            const result = await response.json();
-            const list = result.subjects || [];
+            const subData = await subRes.json();
+            const list = subData.subjects || [];
             setSubjects(list);
-            if (list.length > 0) {
-                const firstSubject = list[0];
-                setSubject(firstSubject);
-                changeSummaryDisplay(firstSubject.id);
-                changeQuizDisplay(firstSubject.id);
-            }
+
+            if (list.length === 0) return;
+            setSubject(list[0]);
+
+            const [attemptsRes, questionsRes] = await Promise.all([
+                fetch(`http://127.0.0.1:8000/api/quiz_attempts`, {
+                    headers: { 
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${token}`
+                    }
+                }),
+                fetch(`http://127.0.0.1:8000/api/quiz_questions`, {
+                    headers: { 
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${token}`
+                    }
+                })
+            ]);
+            const attemptsData = await attemptsRes.json();
+            const questionsData = await questionsRes.json();
+            const allAttempts = attemptsData.quiz_attempts || [];
+            const allQuestions = questionsData.quiz_questions || [];
+            
+            const cacheEntries = await Promise.all(list.map(async (sub) => {
+                const [sumRes, quizRes] = await Promise.all([
+                    fetch(`http://127.0.0.1:8000/api/summaries?subject_id=${sub.id}`, {
+                        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` }
+                    }),
+                    fetch(`http://127.0.0.1:8000/api/quizzes?subject_id=${sub.id}`, {
+                        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` }
+                    })
+                ]);
+                const sumData = await sumRes.json();
+                const quizData = await quizRes.json();
+                const quizzes = quizData.quizzes || [];
+                const quizIds = new Set(quizzes.map(q => q.id));
+
+                return {
+                    id: sub.id,
+                    data: {
+                        summaries: sumData.summaries || [],
+                        quizzes: quizzes,
+                        quizAttempts: allAttempts.filter(a => quizIds.has(a.quiz_id)),
+                        quizQuestions: allQuestions.filter(q => quizIds.has(q.quiz_id))
+                    }
+                };
+            }));
+
+            const initialCache = {};
+            cacheEntries.forEach(entry => {
+                initialCache[entry.id] = entry.data;
+            });
+            setCache(initialCache);
         }
 
         loadData();
@@ -138,14 +137,15 @@ function Subjects() {
                     />
                 </div>
             )}
-            {quizInfoPopupStatus && (
+            {quizInfoPopupStatus && selectedQuiz && (
                 <div>
                     <QuizInfoPopup
                         title={selectedQuiz.title}
                         subject={subject.name}
                         attempts={selectedQuizAttempt}
+                        questionsCount={quizQuestions.filter(q => q.quiz_id === selectedQuiz.id).length}
                         date={formatDate(selectedQuiz.created_at)}
-                        summary={selectedQuizSummary.title}
+                        summary={selectedQuizSummary?.title}
                         onClose={() => setQuizInfoPopupStatus(false)}
                     />
                 </div>
@@ -153,18 +153,13 @@ function Subjects() {
             <p className='subjectPageTitle'>Subjects</p>
             <div className='subjectPills'>
                 {subjects.map((sub) => (
-                <button
-                    className={subject?.id === sub.id ? 'subPillActive' : 'subjectPill'}
-                    key={sub.code || sub.id} 
-                    onClick={() => {
-                            setSubject(sub);
-                            changeSummaryDisplay(sub.id);
-                            changeQuizDisplay(sub.id);
-                        }
-                    }
-                >
-                    {sub.name}
-                </button>
+                    <button
+                        className={subject?.id === sub.id ? 'subPillActive' : 'subjectPill'}
+                        key={sub.code || sub.id} 
+                        onClick={() => setSubject(sub)}
+                    >
+                        {sub.name}
+                    </button>
                 ))}
                 <button className='addSubject'>
                     + Add Subject

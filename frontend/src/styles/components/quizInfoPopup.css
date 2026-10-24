@@ -228,6 +228,7 @@
     font-size: 16px;
     font-family: Georgia, 'Times New Roman', Times, serif;
     color: #B3261E;
+    cursor: pointer;
 }
 
 .startQuiz {
@@ -239,6 +240,7 @@
     font-size: 16px;
     font-family: Georgia, 'Times New Roman', Times, serif;
     color: white;
+    cursor: pointer;
 }
 
 .deleteQuiz:hover {

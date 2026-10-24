@@ -294,17 +294,15 @@ def get_quiz_by_summary(summary_id: str, current_user = Depends(get_current_user
     return {"quizzes": response.data}
 
 @app.get("/api/quiz_questions", tags=["Quizzes"])
-def get_quiz_questions(quiz_id: str, current_user = Depends(get_current_user)):
-    """Fetches ordered questions and options for taking a quiz."""
+def get_quiz_questions(quiz_id: str = None, current_user = Depends(get_current_user)):
+    """Fetches ordered questions and options for taking a quiz, or all quiz questions if quiz_id is omitted."""
     print("Request made by user:", current_user.id)
     
-    response = (
-        supabase.table("quiz_questions")
-        .select("*")
-        .eq("quiz_id", quiz_id)
-        .order("question_number")
-        .execute()
-    )
+    query = supabase.table("quiz_questions").select("*").order("question_number")
+    if quiz_id:
+        query = query.eq("quiz_id", quiz_id)
+        
+    response = query.execute()
     return {"quiz_questions": response.data}
 
 

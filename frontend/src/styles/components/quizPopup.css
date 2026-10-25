@@ -1,0 +1,213 @@
+.quizModalBackdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: rgba(0, 0, 0, 0.4);
+    display: flex;
+    justify-content: center;  
+    align-items: center;       
+    z-index: 1000;
+}
+
+.quizPopupCard {
+    width: 65%;
+    height: 85vh;  
+    background-color: #FFFFFF;
+    border-radius: 20px;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+}
+
+.questionsBarTrack {
+    width: 100%;
+    height: 10px;
+    background-color: #F0ECE1;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.questionsBarFill {
+    height: 100%;
+    background-color: #1F5FA8;
+    border-radius: 10px;
+    transition: width 0.3s ease;
+}
+
+.quizHeader {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding-top: 40px;
+    padding-bottom: 20px;
+    padding-left: 20px;
+    padding-right: 20px;
+}
+
+.quizHeaderTextContainer {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.quizHeaderTextBut {
+    display: flex;
+    flex-direction: row;
+    gap: 5px;
+    align-items: center;
+}
+
+.backButton {
+    border: none;
+    background-color: transparent;
+    color: #555555;
+    cursor: pointer;
+}
+
+.backButton:hover {
+    background-color: #555555;
+    color: white;
+    border-radius: 999px;
+}
+
+.quizTitle {
+    font-size: 28px;
+    font-weight: bold;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    margin: 0;
+}
+
+.quizCounter {
+    font-size: 16px;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    color: #555555;
+    margin: 0;
+}
+
+.quizBody {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 20px;
+    background-color: #F4F1EA;
+    border: 2px solid #D5CEBE;
+    border-radius: 16px;
+    margin-top: 10px;
+    margin-left: 20px;
+    margin-right: 20px;
+}
+
+.questionText {
+    font-size: 22px;
+    min-height: 60px;
+    font-weight: bold;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    line-height: 1.3;
+    margin: 0;
+}
+
+.optionText {
+    font-size: 17px;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    margin: 0;
+}
+
+.optionTextSelected {
+    font-size: 17px;
+    font-weight: bold;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    color: #1F5FA8;
+    background-color: #E8F1FB;  
+    margin: 0;  
+}
+
+.quizOptions {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.quizOption {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 15px;
+    border: 2px solid #D5CEBE;
+    border-radius: 16px;
+    padding: 15px 25px;
+    cursor: pointer;
+}
+
+.quizOptionSelected {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 15px;
+    border: 2px solid #1F5FA8;
+    border-radius: 16px;
+    padding: 15px 25px;
+    background-color: #E8F1FB;
+}
+
+.circleDot {
+    color: #1F5FA8;
+}
+
+.quizButtonRow {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-left: 20px;
+    margin-right: 20px;
+    margin-top: 15px;
+}
+
+.nextSubmitButton {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    width: 120px;
+    height: 44px;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 16px;
+    padding: 0 20px;
+    border-radius: 12px;
+    border: none;
+    background-color: #1F5FA8;
+    color: white;
+    cursor: pointer;
+}
+
+.prevButton {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    width: 120px;
+    height: 44px;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 16px;
+    padding: 0 20px;
+    border-radius: 12px;
+    border: #555555 solid 1px;
+    background-color: transparent;
+    color: #555555;
+    cursor: pointer;
+}
+
+.nextSubmitButton p,
+.prevButton p {
+    margin: 0;
+}
+
+.prevButton:disabled {
+    border-color: #D5CEBE;
+    color: #A09D95;
+    cursor: not-allowed;
+    opacity: 0.5;
+}

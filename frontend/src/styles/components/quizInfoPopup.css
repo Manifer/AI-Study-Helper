@@ -1,4 +1,4 @@
-.quizModalBackdrop {
+.quizInfoModalBackdrop {
     position: fixed;
     top: 0;
     left: 0;
@@ -19,7 +19,7 @@
     font-family: Georgia, 'Times New Roman', Times, serif;
 }
 
-.quizHeader {
+.quizInfoHeader {
     display: flex;
     flex-direction: column;
     padding-top: 20px;
@@ -43,7 +43,7 @@
     gap: 5px;
 }
 
-.quizTitle {
+.quizInfoTitle {
     font-family: inherit;
     font-size: 30px;
     font-weight: bold;
@@ -71,7 +71,7 @@
     color: red;
 }
 
-.quizSubject {
+.quizInfoSubject {
     font-family: inherit;
     font-size: 14px;
     font-family: Georgia, 'Times New Roman', Times, serif;
@@ -80,7 +80,7 @@
     margin-bottom: 0;
 }
 
-.quizBody {
+.quizInfoBody {
     display: flex;
     flex-direction: column;
     gap: 22px;
@@ -208,7 +208,7 @@
     border-radius: 999px;
 }
 
-.quizFooter {
+.quizInfoFooter {
     display: flex;
     flex-direction: row;
     justify-content: space-between;

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { BookOpen, Search, Upload, File, CircleHelp  } from 'lucide-react';
 import SummaryPopup from '../../components/summaryPopup.jsx'
 import QuizInfoPopup from '../../components/quizInfoPopup.jsx'
+import QuizPopup from '../../components/quizPopup.jsx'
 import { formatDate } from '../../utils/formatDate';
 import '../../styles/pages/main/subjects.css'
 
@@ -46,6 +47,13 @@ function Subjects() {
 
     const summaries = filterValue === "Oldest" ? [...rawSummaries].reverse() : rawSummaries;
     const quizzes = filterValue === "Oldest" ? [...rawQuizzes].reverse() : rawQuizzes;
+
+    const [quizActive, setQuizActive] = useState(false);
+
+    const startQuiz = () => {
+        setQuizInfoPopupStatus(false);
+        setQuizActive(true);
+    };
 
     const filterDate = () => {
         setFilterValue(prev => (prev === "Newest" ? "Oldest" : "Newest"));
@@ -147,6 +155,17 @@ function Subjects() {
                         date={formatDate(selectedQuiz.created_at)}
                         summary={selectedQuizSummary?.title}
                         onClose={() => setQuizInfoPopupStatus(false)}
+                        startQuiz={startQuiz}
+                    />
+                </div>
+            )}
+            {quizActive && selectedQuiz && (
+                <div>
+                    <QuizPopup
+                        title={selectedQuiz.title}
+                        subject={subject?.name}
+                        quiz={quizQuestions.filter(q => q.quiz_id === selectedQuiz.id)}
+                        onClose={() => {setQuizActive(false), setQuizInfoPopupStatus(true)}}
                     />
                 </div>
             )}

@@ -1,0 +1,170 @@
+.timetablePage {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-left: 10px;
+    height: 100%;
+    box-sizing: border-box;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+}
+
+/* Page Header: Title on left, Edit Semester on right */
+.timetableHeader {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    flex-shrink: 0;
+}
+
+.timetableTitle {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 34px;
+    font-weight: bold;
+    color: #111111;
+    margin: 0;
+}
+
+.editSemesterButton {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 15px;
+    padding: 8px 18px;
+    border-radius: 10px;
+    border: 1px solid #D5CEBE;
+    background-color: #FFFFFF;
+    color: #222222;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.editSemesterButton:hover {
+    background-color: #F4F1EA;
+    border-color: #B9B4A8;
+}
+
+/* Two-column layout: ~70% timetable on left, ~30% tasks on right */
+.timetableLayout {
+    display: flex;
+    flex-direction: row;
+    gap: 24px;
+    align-items: stretch;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+}
+
+/* Left Section: Timetable & Week Switcher (~70%) */
+.timetableLeftSection {
+    flex: 0 0 calc(70% - 12px);
+    max-width: calc(70% - 12px);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    height: 100%;
+    min-height: 0;
+}
+
+/* Week Switcher */
+.weekSwitcher {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    height: 34px;
+    flex-shrink: 0;
+}
+
+.weekSwitchButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid #D5CEBE;
+    background-color: #FFFFFF;
+    color: #333333;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.weekSwitchButton:hover {
+    background-color: #F4F1EA;
+    border-color: #B9B4A8;
+}
+
+.weekSwitcherText {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 17px;
+    font-weight: bold;
+    color: #111111;
+    user-select: none;
+}
+
+/* Empty Timetable Container */
+.timetableBox {
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    background-color: #FFFFFF;
+    border: 1.5px solid #E2DDD5;
+    border-radius: 16px;
+    box-sizing: border-box;
+}
+
+/* Right Section: Tasks (~30%) */
+.timetableRightSection {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    height: 100%;
+    min-height: 0;
+}
+
+/* Tasks Header: Title on left, Add Task button on right */
+.tasksHeader {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    height: 34px;
+    flex-shrink: 0;
+}
+
+.tasksTitle {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 24px;
+    font-weight: bold;
+    color: #111111;
+    margin: 0;
+}
+
+.addTaskButton {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 15px;
+    font-weight: 500;
+    padding: 7px 16px;
+    border-radius: 10px;
+    border: 1px solid #111111;
+    background-color: #111111;
+    color: #FFFFFF;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.addTaskButton:hover {
+    background-color: #333333;
+}
+
+/* Empty Tasks Container */
+.tasksBox {
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    background-color: #FFFFFF;
+    border: 1.5px solid #E2DDD5;
+    border-radius: 16px;
+    box-sizing: border-box;
+}

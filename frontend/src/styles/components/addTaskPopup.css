@@ -1,0 +1,276 @@
+.addTaskModalBackdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: rgba(0, 0, 0, 0.45);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.addTaskCard {
+    width: 90%;
+    max-width: 480px;
+    height: 625px;
+    max-height: 90vh;
+    background-color: #FFFFFF;
+    border-radius: 18px;
+    padding: 24px 28px;
+    box-sizing: border-box;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.addTaskCard form {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+
+.addTaskHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.addTaskTitle {
+    font-family: inherit;
+    font-size: 24px;
+    font-weight: bold;
+    color: #111111;
+    margin: 0;
+}
+
+.addTaskCloseButton {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: #666666;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    border-radius: 6px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.addTaskCloseButton:hover {
+    background-color: #F4F1EA;
+    color: #111111;
+}
+
+.addTaskFormGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 16px;
+}
+
+.addTaskFormRow {
+    display: flex;
+    flex-direction: row;
+    gap: 14px;
+    margin-bottom: 16px;
+}
+
+.addTaskFormCol {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.addTaskFormLabel {
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    color: #555555;
+    margin: 0;
+}
+
+.addTaskFormInput,
+.addTaskFormSelect {
+    font-family: inherit;
+    font-size: 15px;
+    padding: 10px 14px;
+    border: 1.5px solid #D5CEBE;
+    border-radius: 10px;
+    background-color: #FFFFFF;
+    color: #222222;
+    outline: none;
+    box-sizing: border-box;
+    width: 100%;
+    transition: border-color 0.15s ease;
+}
+
+.addTaskFormInput:focus,
+.addTaskFormSelect:focus {
+    border-color: #1F5FA8;
+}
+
+.addTaskFormSelect {
+    cursor: pointer;
+    appearance: auto;
+}
+
+.addSubtasksSection {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 4px;
+    margin-bottom: 16px;
+}
+
+.addSubtasksList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 154px;
+    max-height: 154px;
+    background-color: #F4F1EA;
+    border: 1.5px solid #E2DDD5;
+    border-radius: 12px;
+    padding: 10px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: #D5CEBE transparent;
+}
+
+.addSubtasksList::-webkit-scrollbar {
+    width: 6px;
+}
+
+.addSubtasksList::-webkit-scrollbar-track {
+    background: #F4F1EA;
+}
+
+.addSubtasksList::-webkit-scrollbar-thumb {
+    background: #D5CEBE;
+    border-radius: 4px;
+}
+
+.addSubtasksList::-webkit-scrollbar-thumb:hover {
+    background: #B9B4A8;
+}
+
+.addSubtaskItem {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    flex-shrink: 0;
+    box-sizing: border-box;
+}
+
+.addSubtaskInput {
+    flex: 1;
+    font-family: inherit;
+    font-size: 14px;
+    padding: 9px 12px;
+    border: 1.5px solid #D5CEBE;
+    border-radius: 10px;
+    background-color: #FFFFFF;
+    color: #222222;
+    outline: none;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease;
+}
+
+.addSubtaskInput:focus {
+    border-color: #1F5FA8;
+}
+
+.addRemoveSubtaskButton {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: #888888;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    border-radius: 6px;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.addRemoveSubtaskButton:hover {
+    background-color: #E2DDD5;
+    color: #111111;
+}
+
+.addSubtaskButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 10px;
+    border: 1.5px solid #D5CEBE;
+    border-radius: 10px;
+    background-color: #FFFFFF;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    color: #333333;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+    margin-top: 4px;
+}
+
+.addSubtaskButton:hover {
+    background-color: #F4F1EA;
+    border-color: #B9B4A8;
+}
+
+.addTaskModalFooter {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    margin-top: auto;
+    padding-top: 8px;
+}
+
+.addTaskCancelButton {
+    font-family: inherit;
+    font-size: 15px;
+    padding: 9px 20px;
+    border-radius: 10px;
+    border: 1px solid #D5CEBE;
+    background-color: #FFFFFF;
+    color: #333333;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.addTaskCancelButton:hover {
+    background-color: #F4F1EA;
+    border-color: #B9B4A8;
+}
+
+.addTaskSubmitButton {
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    padding: 9px 22px;
+    border-radius: 10px;
+    border: 1px solid #111111;
+    background-color: #111111;
+    color: #FFFFFF;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.addTaskSubmitButton:hover {
+    background-color: #333333;
+}

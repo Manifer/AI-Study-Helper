@@ -1,0 +1,296 @@
+.editTaskModalBackdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: rgba(0, 0, 0, 0.45);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.editTaskCard {
+    width: 90%;
+    max-width: 480px;
+    height: 625px;
+    max-height: 90vh;
+    background-color: #FFFFFF;
+    border-radius: 18px;
+    padding: 24px 28px;
+    box-sizing: border-box;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.editTaskCard form {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+
+.editTaskHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.editTaskTitle {
+    font-family: inherit;
+    font-size: 24px;
+    font-weight: bold;
+    color: #111111;
+    margin: 0;
+}
+
+.editTaskCloseButton {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: #666666;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    border-radius: 6px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.editTaskCloseButton:hover {
+    background-color: #F4F1EA;
+    color: #111111;
+}
+
+.editTaskFormGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 16px;
+}
+
+.editTaskFormRow {
+    display: flex;
+    flex-direction: row;
+    gap: 14px;
+    margin-bottom: 16px;
+}
+
+.editTaskFormCol {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.editTaskFormLabel {
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    color: #555555;
+    margin: 0;
+}
+
+.editTaskFormInput,
+.editTaskFormSelect {
+    font-family: inherit;
+    font-size: 15px;
+    padding: 10px 14px;
+    border: 1.5px solid #D5CEBE;
+    border-radius: 10px;
+    background-color: #FFFFFF;
+    color: #222222;
+    outline: none;
+    box-sizing: border-box;
+    width: 100%;
+    transition: border-color 0.15s ease;
+}
+
+.editTaskFormInput:focus,
+.editTaskFormSelect:focus {
+    border-color: #1F5FA8;
+}
+
+.editTaskFormSelect {
+    cursor: pointer;
+    appearance: auto;
+}
+
+.editSubtasksSection {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 4px;
+    margin-bottom: 16px;
+}
+
+.editSubtasksList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 154px;
+    max-height: 154px;
+    background-color: #F4F1EA;
+    border: 1.5px solid #E2DDD5;
+    border-radius: 12px;
+    padding: 10px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: #D5CEBE transparent;
+}
+
+.editSubtasksList::-webkit-scrollbar {
+    width: 6px;
+}
+
+.editSubtasksList::-webkit-scrollbar-track {
+    background: #F4F1EA;
+}
+
+.editSubtasksList::-webkit-scrollbar-thumb {
+    background: #D5CEBE;
+    border-radius: 4px;
+}
+
+.editSubtasksList::-webkit-scrollbar-thumb:hover {
+    background: #B9B4A8;
+}
+
+.editSubtaskItem {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    flex-shrink: 0;
+    box-sizing: border-box;
+}
+
+.editSubtaskInput {
+    flex: 1;
+    font-family: inherit;
+    font-size: 14px;
+    padding: 9px 12px;
+    border: 1.5px solid #D5CEBE;
+    border-radius: 10px;
+    background-color: #FFFFFF;
+    color: #222222;
+    outline: none;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease;
+}
+
+.editSubtaskInput:focus {
+    border-color: #1F5FA8;
+}
+
+.editRemoveSubtaskButton {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: #888888;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    border-radius: 6px;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.editRemoveSubtaskButton:hover {
+    background-color: #E2DDD5;
+    color: #111111;
+}
+
+.editAddSubtaskButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 10px;
+    border: 1.5px solid #D5CEBE;
+    border-radius: 10px;
+    background-color: #FFFFFF;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    color: #333333;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+    margin-top: 4px;
+}
+
+.editAddSubtaskButton:hover {
+    background-color: #F4F1EA;
+    border-color: #B9B4A8;
+}
+
+.editTaskModalFooter {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    margin-top: auto;
+    padding-top: 8px;
+}
+
+.editTaskCancelButton {
+    font-family: inherit;
+    font-size: 15px;
+    padding: 9px 20px;
+    border-radius: 10px;
+    border: 1px solid #D5CEBE;
+    background-color: #FFFFFF;
+    color: #333333;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.editTaskCancelButton:hover {
+    background-color: #F4F1EA;
+    border-color: #B9B4A8;
+}
+
+.editTaskSubmitButton {
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    padding: 9px 22px;
+    border-radius: 10px;
+    border: 1px solid #111111;
+    background-color: #111111;
+    color: #FFFFFF;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.editTaskSubmitButton:hover {
+    background-color: #333333;
+}
+
+.editTaskIconButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid #D5CEBE;
+    background-color: #FFFFFF;
+    color: #444444;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.editTaskIconButton:hover {
+    background-color: #F4F1EA;
+    border-color: #B9B4A8;
+    color: #111111;
+}

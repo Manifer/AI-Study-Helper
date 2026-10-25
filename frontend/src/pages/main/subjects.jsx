@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { BookOpen, Search, Upload, File, CircleHelp  } from 'lucide-react';
+import { BookOpen, Upload, File, CircleHelp } from 'lucide-react';
 import SummaryPopup from '../../components/summaryPopup.jsx'
 import QuizInfoPopup from '../../components/quizInfoPopup.jsx'
 import QuizPopup from '../../components/quizPopup.jsx'
@@ -34,7 +34,6 @@ function Subjects() {
 
     const [activeTab, setActiveTab] = useState("summaries");
 
-    const [searchText, setSearchText] = useState();
     const [filterValue, setFilterValue] = useState("Newest");
     const [quizScores, setQuizScores] = useState([67]);
 
@@ -218,16 +217,6 @@ function Subjects() {
                     </button>
                 </div>
                 <div className='searchFilterBox'>
-                    <div className='searchBarBox'>
-                        <Search size={18} color="#777777" />
-                        <input 
-                            type="text"
-                            value={searchText}
-                            onChange={(e) => setSearchText(e.target.value)}
-                            placeholder="Search"
-                            className='searchBar'  
-                        />
-                    </div>
                     <button className='filterButton' onClick={() => filterDate()}>
                         Filter: {filterValue}
                     </button>

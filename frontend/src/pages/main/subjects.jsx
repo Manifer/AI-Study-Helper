@@ -175,6 +175,7 @@ function Subjects() {
                         className={subject?.id === sub.id ? 'subPillActive' : 'subjectPill'}
                         key={sub.code || sub.id} 
                         onClick={() => setSubject(sub)}
+                        title={sub.name}
                     >
                         {sub.name}
                     </button>

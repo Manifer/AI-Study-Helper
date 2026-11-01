@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
 import LogoutButton from './logoutButton';
-import { Calendar, BookOpen, LayoutDashboard, GraduationCap } from 'lucide-react';
+import { Calendar, BookOpen, LayoutDashboard, GraduationCap, ChevronDown } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import '../styles/components/navigationBar.css';
 
@@ -9,6 +9,8 @@ function NavigationBar() {
     const [semesters, setSemesters] = useState([]);
     const [selectedSemesterId, setSelectedSemesterId] = useState('');
     const [loading, setLoading] = useState(true);
+    const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+    const dropdownRef = useRef(null);
 
     useEffect(() => {
         async function fetchSemesters() {
@@ -52,44 +54,78 @@ function NavigationBar() {
         fetchSemesters();
     }, []);
 
-    const handleSemesterChange = (e) => {
-        const newId = e.target.value;
-        setSelectedSemesterId(newId);
-        localStorage.setItem('activeSemesterId', newId);
+    useEffect(() => {
+        function handleClickOutside(event) {
+            if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+                setIsDropdownOpen(false);
+            }
+        }
 
-        window.dispatchEvent(new CustomEvent('semesterChange', { detail: { semesterId: newId } }));
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+        };
+    }, []);
+
+    const handleSelectSemester = (id) => {
+        setSelectedSemesterId(id);
+        localStorage.setItem('activeSemesterId', id);
+        setIsDropdownOpen(false);
+        window.location.reload();
     };
+
+    const currentSemester = semesters.find((s) => s.id === selectedSemesterId);
 
     return (
         <div className='navContainer'>
             <div className='topNavSection'>
-                {/* Semester Switcher Dropdown */}
                 <div className='semesterSection'>
                     <div className='semesterHeader'>
                         <GraduationCap size={16} className='semesterIcon' />
                         <span className='semesterLabel'>Semester</span>
                     </div>
-                    <select
-                        className='semesterSelect'
-                        value={selectedSemesterId}
-                        onChange={handleSemesterChange}
-                        disabled={loading || semesters.length === 0}
-                    >
-                        {loading ? (
-                            <option>Loading semesters...</option>
-                        ) : semesters.length === 0 ? (
-                            <option value=''>No semesters found</option>
-                        ) : (
-                            semesters.map((s) => (
-                                <option key={s.id} value={s.id}>
-                                    {s.label}
-                                </option>
-                            ))
+
+                    <div className='semesterDropdownWrapper' ref={dropdownRef}>
+                        <button
+                            type='button'
+                            className='semesterDropdownTrigger'
+                            onClick={() => setIsDropdownOpen((prev) => !prev)}
+                            disabled={loading}
+                        >
+                            <span className='semesterSelectedText'>
+                                {loading
+                                    ? 'Loading...'
+                                    : currentSemester?.label || 'Select semester'}
+                            </span>
+                            <ChevronDown
+                                size={16}
+                                className={`semesterChevron ${isDropdownOpen ? 'semesterChevronOpen' : ''}`}
+                            />
+                        </button>
+
+                        {isDropdownOpen && (
+                            <div className='semesterDropdownMenu'>
+                                <div className='semesterOptionsList'>
+                                    {semesters.length === 0 ? (
+                                        <div className='semesterNoOptions'>No semesters found</div>
+                                    ) : (
+                                        semesters.map((s) => (
+                                            <button
+                                                key={s.id}
+                                                type='button'
+                                                className={s.id === selectedSemesterId ? 'semesterOptionActive' : 'semesterOption'}
+                                                onClick={() => handleSelectSemester(s.id)}
+                                            >
+                                                {s.label}
+                                            </button>
+                                        ))
+                                    )}
+                                </div>
+                            </div>
                         )}
-                    </select>
+                    </div>
                 </div>
 
-                {/* Nav Links */}
                 <nav className='navLinkGroup'>
                     <NavLink
                         to="/timetable"

@@ -24,8 +24,14 @@
     border-radius: 30px;
     background-color: #F3F1EC;
     color: #333333;
-    padding: 10px 22px;
+    padding: 10px 14px;
     width: 120px;
+    height: 42px;
+    box-sizing: border-box;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
 }
 
 .subjectPill:hover {
@@ -40,8 +46,14 @@
     font-weight: bold;
     background-color: #1F5FA8;
     color: #FFFFFF;
-    padding: 10px 22px;
+    padding: 10px 14px;
     width: 120px;
+    height: 42px;
+    box-sizing: border-box;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
 }
 
 .addSubject {
@@ -50,7 +62,14 @@
     border: 2px solid #B9B4A8;
     border-radius: 30px;
     color: #555555;
+    padding: 10px 8px;
     width: 120px;
+    height: 42px;
+    box-sizing: border-box;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
 }
 
 .addSubject:hover {

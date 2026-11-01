@@ -20,6 +20,7 @@
     padding: 16px 14px 12px 14px;
     border-bottom: 1px solid #E2E8F0;
     margin-bottom: 8px;
+    position: relative;
 }
 
 .semesterHeader {
@@ -41,7 +42,12 @@
     color: #64748B;
 }
 
-.semesterSelect {
+.semesterDropdownWrapper {
+    position: relative;
+    width: 100%;
+}
+
+.semesterDropdownTrigger {
     width: 100%;
     padding: 8px 10px;
     border-radius: 8px;
@@ -54,19 +60,120 @@
     cursor: pointer;
     outline: none;
     transition: all 0.2s ease;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-sizing: border-box;
 }
 
-.semesterSelect:focus {
+.semesterDropdownTrigger:focus {
     border-color: #135BA3;
     box-shadow: 0 0 0 2px rgba(19, 91, 163, 0.15);
 }
 
-.semesterSelect:disabled {
+.semesterDropdownTrigger:disabled {
     opacity: 0.7;
     cursor: not-allowed;
+}
+
+.semesterSelectedText {
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+    text-align: left;
+    flex: 1;
+}
+
+.semesterChevron {
+    color: #64748B;
+    transition: transform 0.2s ease;
+    flex-shrink: 0;
+    margin-left: 6px;
+}
+
+.semesterChevronOpen {
+    transform: rotate(180deg);
+}
+
+.semesterDropdownMenu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    background-color: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    z-index: 50;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.semesterOptionsList {
+    max-height: 180px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    scrollbar-width: thin;
+    scrollbar-color: #CBD5E1 transparent;
+}
+
+.semesterOptionsList::-webkit-scrollbar {
+    width: 5px;
+}
+
+.semesterOptionsList::-webkit-scrollbar-thumb {
+    background-color: #CBD5E1;
+    border-radius: 4px;
+}
+
+.semesterOption {
+    width: 100%;
+    padding: 9px 12px;
+    border: none;
+    background: transparent;
+    color: #0F172A;
+    font-size: 12.5px;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background-color 0.15s ease;
+    box-sizing: border-box;
+    height: 36px;
+}
+
+.semesterOption:hover {
+    background-color: #F1F5F9;
+}
+
+.semesterOptionActive {
+    width: 100%;
+    padding: 9px 12px;
+    border: none;
+    background-color: #EAF2FB;
+    color: #135BA3;
+    font-size: 12.5px;
+    font-weight: 700;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-sizing: border-box;
+    height: 36px;
+}
+
+.semesterNoOptions {
+    padding: 10px 12px;
+    font-size: 12px;
+    color: #94A3B8;
+    text-align: center;
 }
 
 .navLinkGroup {
@@ -96,8 +203,4 @@
     padding: 20px;
     border-radius: 10px;
     text-decoration: none;
-}
-
-.navLink:hover {
-    background-color: #BBD8F5;
 }

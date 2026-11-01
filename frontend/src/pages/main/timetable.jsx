@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import AddTaskPopup from '../../components/addTaskPopup';
+import CreateSemesterButton from '../../components/createSemesterButton';
+import EditSemesterButton from '../../components/editSemesterButton';
 import '../../styles/pages/main/timetable.css';
 
 function Timetable() {
@@ -10,9 +12,10 @@ function Timetable() {
         <div className="timetablePage">
             <div className="timetableHeader">
                 <h1 className="timetableTitle">Timetable</h1>
-                <button className="editSemesterButton" type="button">
-                    Edit Semester
-                </button>
+                <div className="timetableHeaderActions">
+                    <CreateSemesterButton />
+                    <EditSemesterButton />
+                </div>
             </div>
 
             <div className="timetableLayout">

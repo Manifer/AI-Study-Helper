@@ -163,6 +163,32 @@ def get_semesters(current_user = Depends(get_current_user)):
     )
     return {"semesters": response.data}
 
+@app.get("/api/days", tags=["Schedule"])
+def get_days(semester_id: str, current_user = Depends(get_current_user)):
+    """Fetches rest days and daily study hours for a specific semester."""
+    print("Request made by user:", current_user.id)
+    response = (
+        supabase.table("days")
+        .select("*")
+        .eq("semester_id", semester_id)
+        .order("weekday")
+        .execute()
+    )
+    return {"days": response.data}
+
+@app.get("/api/class_sessions", tags=["Schedule"])
+def get_class_sessions(semester_id: str, current_user = Depends(get_current_user)):
+    """Fetches recurring class sessions for a specific semester."""
+    print("Request made by user:", current_user.id)
+    response = (
+        supabase.table("class_sessions")
+        .select("*")
+        .eq("semester_id", semester_id)
+        .order("weekday")
+        .execute()
+    )
+    return {"class_sessions": response.data}
+
 
 # ==============================================================================
 # 5. SUBJECTS PAGE

@@ -4,6 +4,7 @@ from fastapi import FastAPI, Depends, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr
 from supabase import create_client, Client
+from typing import List, Dict
 from dotenv import load_dotenv
 
 # ==============================================================================
@@ -188,6 +189,184 @@ def get_class_sessions(semester_id: str, current_user = Depends(get_current_user
         .execute()
     )
     return {"class_sessions": response.data}
+
+DAYS_MAP = {"Mon": 1, "Tue": 2, "Wed": 3, "Thu": 4, "Fri": 5, "Sat": 6, "Sun": 7}
+
+def parse_class_time_slot(slot_str: str):
+    from datetime import datetime
+    try:
+        parts = slot_str.split("-")
+        if len(parts) == 2:
+            start_dt = datetime.strptime(parts[0].strip().lower(), "%I:%M %p")
+            end_dt = datetime.strptime(parts[1].strip().lower(), "%I:%M %p")
+            return start_dt.strftime("%H:%M:%S"), end_dt.strftime("%H:%M:%S")
+    except Exception:
+        pass
+    return "09:00:00", "11:00:00"
+
+class SemesterCreateRequest(BaseModel):
+    label: str
+    is_active: bool = True
+    subjects: List[str] = []
+    rest_days: List[str] = []
+    study_hours: Dict[str, float] = {}
+    class_times: Dict[str, List[str]] = {}
+
+@app.post("/api/create_semester", tags=["Schedule"])
+def create_semester(body: SemesterCreateRequest, current_user = Depends(get_current_user)):
+    try:
+        if body.is_active:
+            supabase.table("semesters").update({"is_active": False}).eq("user_id", current_user.id).execute()
+
+        response = supabase.table("semesters").insert({
+            "user_id": current_user.id,
+            "label": body.label,
+            "is_active": body.is_active
+        }).execute()
+
+        created_semester = response.data[0]
+        new_sem_id = created_semester["id"]
+
+        if body.subjects:
+            subject_rows = []
+            for sub_name in body.subjects:
+                cleaned = sub_name.strip()
+                if cleaned != "":
+                    subject_rows.append({
+                        "semester_id": new_sem_id,
+                        "name": cleaned
+                    })
+            if len(subject_rows) > 0:
+                supabase.table("subjects").insert(subject_rows).execute()
+
+        day_rows = []
+        for day_name, weekday_num in DAYS_MAP.items():
+            if day_name in body.rest_days:
+                is_rest = True
+                hours = 0.0
+            else:
+                is_rest = False
+                if day_name in body.study_hours:
+                    hours = float(body.study_hours[day_name])
+                else:
+                    hours = 0.0
+
+            day_rows.append({
+                "semester_id": new_sem_id,
+                "weekday": weekday_num,
+                "is_rest_day": is_rest,
+                "target_study_hours": hours
+            })
+
+        supabase.table("days").insert(day_rows).execute()
+
+        if body.class_times:
+            class_rows = []
+            for day_name, time_slots in body.class_times.items():
+                weekday_num = DAYS_MAP.get(day_name, 1)
+                for slot in time_slots:
+                    st, et = parse_class_time_slot(slot)
+                    class_rows.append({
+                        "semester_id": new_sem_id,
+                        "weekday": weekday_num,
+                        "start_time": st,
+                        "end_time": et
+                    })
+            if class_rows:
+                supabase.table("class_sessions").insert(class_rows).execute()
+
+        return {"message": "Semester created successfully", "semester": created_semester}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.delete("/api/semesters/{semester_id}", tags=["Schedule"])
+def delete_semester(semester_id: str, current_user = Depends(get_current_user)):
+    """Deletes a semester and all its associated data (class sessions, days, subjects)."""
+    try:
+        # 1. Verify this semester exists and belongs to the authenticated user
+        sem_res = (
+            supabase.table("semesters")
+            .select("*")
+            .eq("id", semester_id)
+            .eq("user_id", current_user.id)
+            .execute()
+        )
+        if not sem_res.data:
+            raise HTTPException(status_code=404, detail="Semester not found")
+
+        # 2. Delete child records directly tied to this semester
+        supabase.table("class_sessions").delete().eq("semester_id", semester_id).execute()
+        supabase.table("days").delete().eq("semester_id", semester_id).execute()
+        
+        try:
+            supabase.table("deadlines").delete().eq("semester_id", semester_id).execute()
+        except Exception:
+            pass
+        try:
+            supabase.table("streaks").delete().eq("semester_id", semester_id).execute()
+        except Exception:
+            pass
+        try:
+            supabase.table("break_day_rewards").delete().eq("semester_id", semester_id).execute()
+        except Exception:
+            pass
+        try:
+            supabase.table("weekly_summaries").delete().eq("semester_id", semester_id).execute()
+        except Exception:
+            pass
+
+        # 3. Delete subjects tied to this semester and child mastery/tasks
+        subj_res = supabase.table("subjects").select("id").eq("semester_id", semester_id).execute()
+        if subj_res.data:
+            for s in subj_res.data:
+                sid = s["id"]
+                try:
+                    supabase.table("schedule_blocks").delete().eq("subject_id", sid).execute()
+                except Exception:
+                    pass
+                try:
+                    supabase.table("tasks").delete().eq("subject_id", sid).execute()
+                except Exception:
+                    pass
+                try:
+                    supabase.table("subject_mastery").delete().eq("subject_id", sid).execute()
+                except Exception:
+                    pass
+            supabase.table("subjects").delete().eq("semester_id", semester_id).execute()
+
+        # 4. Delete the semester itself
+        supabase.table("semesters").delete().eq("id", semester_id).eq("user_id", current_user.id).execute()
+
+        # 5. If the deleted semester leaves remaining semesters, ensure one is active
+        new_active_id = None
+        remaining = (
+            supabase.table("semesters")
+            .select("*")
+            .eq("user_id", current_user.id)
+            .order("created_at", desc=True)
+            .execute()
+        )
+        if remaining.data:
+            has_active = any(s.get("is_active") for s in remaining.data)
+            if not has_active:
+                first_id = remaining.data[0]["id"]
+                supabase.table("semesters").update({"is_active": True}).eq("id", first_id).execute()
+                new_active_id = first_id
+            else:
+                for s in remaining.data:
+                    if s.get("is_active"):
+                        new_active_id = s["id"]
+                        break
+
+        return {
+            "message": "Semester deleted successfully",
+            "new_active_semester_id": new_active_id
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 # ==============================================================================

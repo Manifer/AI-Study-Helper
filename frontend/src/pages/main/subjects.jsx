@@ -173,7 +173,7 @@ function Subjects() {
                 {subjects.map((sub) => (
                     <button
                         className={subject?.id === sub.id ? 'subPillActive' : 'subjectPill'}
-                        key={sub.code || sub.id} 
+                        key={sub.id} 
                         onClick={() => setSubject(sub)}
                         title={sub.name}
                     >
@@ -230,7 +230,7 @@ function Subjects() {
                         {summaries.map((sum) => (
                         <button
                             className="summaryQuizCard"
-                            key={sum.id || sum.code} 
+                            key={sum.id} 
                             onClick={() => {
                                     setSummaryPopupStatus(true);
                                     setSelectedSummary(sum);

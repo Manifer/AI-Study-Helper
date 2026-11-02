@@ -33,6 +33,7 @@ function EditSemesterButton() {
         Sat: 0,
         Sun: 0
     });
+    const [isActiveSemester, setIsActiveSemester] = useState(false);
 
     const handleOpen = async () => {
         setIsOpen(true);
@@ -45,11 +46,21 @@ function EditSemesterButton() {
             const headers = { 'Content-Type': 'application/json' };
             if (token) headers['Authorization'] = `Bearer ${token}`;
 
-            const [subjectsRes, daysRes, classesRes] = await Promise.all([
+            const [subjectsRes, daysRes, classesRes, semestersRes] = await Promise.all([
                 fetch(`http://127.0.0.1:8000/api/subjects?semester_id=${activeSemesterId}`, { headers }),
                 fetch(`http://127.0.0.1:8000/api/days?semester_id=${activeSemesterId}`, { headers }),
-                fetch(`http://127.0.0.1:8000/api/class_sessions?semester_id=${activeSemesterId}`, { headers })
+                fetch(`http://127.0.0.1:8000/api/class_sessions?semester_id=${activeSemesterId}`, { headers }),
+                fetch('http://127.0.0.1:8000/api/semesters', { headers })
             ]);
+
+            if (semestersRes.ok) {
+                const sData = await semestersRes.json();
+                const semList = sData.semesters || sData.semester || [];
+                const current = semList.find((s) => s.id === activeSemesterId);
+                if (current) {
+                    setIsActiveSemester(Boolean(current.is_active));
+                }
+            }
 
             if (subjectsRes.ok) {
                 const result = await subjectsRes.json();
@@ -387,6 +398,30 @@ function EditSemesterButton() {
                                         onClick={handleAddSubject}
                                     >
                                         Add
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="editSemesterSectionCard">
+                                <div className="editSemesterActiveRow">
+                                    <div className="editSemesterSectionHeader">
+                                        <h3 className="editSemesterSectionTitle">Active semester</h3>
+                                        <p className="editSemesterSectionSubtext">
+                                            Set this semester as your active study period.
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className={`editSemesterActiveToggle ${isActiveSemester ? 'active' : ''}`}
+                                        onClick={() => setIsActiveSemester((prev) => !prev)}
+                                        aria-pressed={isActiveSemester}
+                                    >
+                                        <span className="editSemesterToggleTrack">
+                                            <span className="editSemesterToggleThumb" />
+                                        </span>
+                                        <span className="editSemesterActiveStatusText">
+                                            {isActiveSemester ? 'Active' : 'Set active'}
+                                        </span>
                                     </button>
                                 </div>
                             </div>

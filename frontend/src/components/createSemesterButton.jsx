@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { GraduationCap, X, Plus, Check } from 'lucide-react';
+import { supabase } from '../lib/supabase';
 import '../styles/components/createSemesterButton.css';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -85,9 +86,44 @@ function CreateSemesterButton() {
         }));
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        setIsOpen(false);
+
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData?.session?.access_token || localStorage.getItem('access_token');
+        const payload = {
+            label: semesterName,
+            is_active: true,
+            subjects: subjects,
+            rest_days: restDays,
+            study_hours: studyHours,
+            class_times: classTimes
+        };
+
+        try {
+            const response = await fetch('http://127.0.0.1:8000/api/create_semester', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(payload)
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                
+                localStorage.setItem('activeSemesterId', data.semester.id);
+                setIsOpen(false);
+                window.location.reload();
+            } else {
+                const errorData = await response.json();
+                alert(`Error: ${errorData.detail || 'Failed to create semester'}`);
+            }
+        } catch (err) {
+            console.error('Network error creating semester:', err);
+            alert('Could not connect to the server.');
+        }
     };
 
     return (
@@ -137,7 +173,7 @@ function CreateSemesterButton() {
                                 <input
                                     className="createSemesterInput"
                                     type="text"
-                                    placeholder="e.g. Year 3 Semester 1 (Fall 2026)"
+                                    placeholder="e.g. Year 3 Semester 1"
                                     value={semesterName}
                                     onChange={(e) => setSemesterName(e.target.value)}
                                 />

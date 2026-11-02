@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import AddTaskPopup from '../../components/addTaskPopup';
 import CreateSemesterButton from '../../components/createSemesterButton';
 import EditSemesterButton from '../../components/editSemesterButton';
+import DeleteSemesterButton from '../../components/deleteSemesterButton';
 import '../../styles/pages/main/timetable.css';
 
 function Timetable() {
@@ -15,6 +16,7 @@ function Timetable() {
                 <div className="timetableHeaderActions">
                     <CreateSemesterButton />
                     <EditSemesterButton />
+                    <DeleteSemesterButton />
                 </div>
             </div>
 

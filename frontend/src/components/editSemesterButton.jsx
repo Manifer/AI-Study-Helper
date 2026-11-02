@@ -7,8 +7,6 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 function EditSemesterButton() {
     const [isOpen, setIsOpen] = useState(false);
-    const [subjects, setSubjects] = useState([]);
-    const [subjectInput, setSubjectInput] = useState('');
 
     const [classTimes, setClassTimes] = useState({
         Mon: [],
@@ -46,8 +44,7 @@ function EditSemesterButton() {
             const headers = { 'Content-Type': 'application/json' };
             if (token) headers['Authorization'] = `Bearer ${token}`;
 
-            const [subjectsRes, daysRes, classesRes, semestersRes] = await Promise.all([
-                fetch(`http://127.0.0.1:8000/api/subjects?semester_id=${activeSemesterId}`, { headers }),
+            const [daysRes, classesRes, semestersRes] = await Promise.all([
                 fetch(`http://127.0.0.1:8000/api/days?semester_id=${activeSemesterId}`, { headers }),
                 fetch(`http://127.0.0.1:8000/api/class_sessions?semester_id=${activeSemesterId}`, { headers }),
                 fetch('http://127.0.0.1:8000/api/semesters', { headers })
@@ -59,14 +56,6 @@ function EditSemesterButton() {
                 const current = semList.find((s) => s.id === activeSemesterId);
                 if (current) {
                     setIsActiveSemester(Boolean(current.is_active));
-                }
-            }
-
-            if (subjectsRes.ok) {
-                const result = await subjectsRes.json();
-                const fetchedSubjects = result.subjects || [];
-                if (fetchedSubjects.length > 0) {
-                    setSubjects(fetchedSubjects.map((s) => s.name));
                 }
             }
 
@@ -115,19 +104,6 @@ function EditSemesterButton() {
         } catch (err) {
             console.error('Failed to load schedule details for edit semester:', err);
         }
-    };
-
-    const handleAddSubject = (e) => {
-        e.preventDefault();
-        const trimmed = subjectInput.trim();
-        if (trimmed && !subjects.includes(trimmed)) {
-            setSubjects([...subjects, trimmed]);
-            setSubjectInput('');
-        }
-    };
-
-    const handleRemoveSubject = (subToRemove) => {
-        setSubjects(subjects.filter((s) => s !== subToRemove));
     };
 
     const handleToggleRestDay = (day) => {
@@ -351,54 +327,6 @@ function EditSemesterButton() {
                                             </div>
                                         );
                                     })}
-                                </div>
-                            </div>
-
-                            <div className="editSemesterSectionCard">
-                                <div className="editSemesterSectionHeader">
-                                    <h3 className="editSemesterSectionTitle">Subjects</h3>
-                                    <p className="editSemesterSectionSubtext">
-                                        Remove a subject to archive its content and stop new scheduling.
-                                    </p>
-                                </div>
-                                <div className="editSemesterPillsList">
-                                    {subjects.length === 0 ? (
-                                        <p className="editSemesterEmptyText">No subjects added yet.</p>
-                                    ) : (
-                                        subjects.map((sub) => (
-                                            <span key={sub} className="editSemesterSubjectPill">
-                                                {sub}
-                                                <button
-                                                    type="button"
-                                                    className="editSemesterRemoveChipButton"
-                                                    onClick={() => handleRemoveSubject(sub)}
-                                                >
-                                                    <X size={14} />
-                                                </button>
-                                            </span>
-                                        ))
-                                    )}
-                                </div>
-                                <div className="editSemesterInputRow">
-                                    <input
-                                        className="editSemesterInput"
-                                        type="text"
-                                        placeholder="Add a subject"
-                                        value={subjectInput}
-                                        onChange={(e) => setSubjectInput(e.target.value)}
-                                        onKeyDown={(e) => {
-                                            if (e.key === 'Enter') {
-                                                handleAddSubject(e);
-                                            }
-                                        }}
-                                    />
-                                    <button
-                                        className="editSemesterAddButton"
-                                        type="button"
-                                        onClick={handleAddSubject}
-                                    >
-                                        Add
-                                    </button>
                                 </div>
                             </div>
 

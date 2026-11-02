@@ -206,6 +206,8 @@ def parse_class_time_slot(slot_str: str):
 
 class SemesterCreateRequest(BaseModel):
     label: str
+    start_date: str | None = None
+    end_date: str | None = None
     is_active: bool = True
     subjects: List[str] = []
     rest_days: List[str] = []
@@ -213,16 +215,23 @@ class SemesterCreateRequest(BaseModel):
     class_times: Dict[str, List[str]] = {}
 
 @app.post("/api/create_semester", tags=["Schedule"])
+@app.post("/api/semesters", tags=["Schedule"])
 def create_semester(body: SemesterCreateRequest, current_user = Depends(get_current_user)):
     try:
         if body.is_active:
             supabase.table("semesters").update({"is_active": False}).eq("user_id", current_user.id).execute()
 
-        response = supabase.table("semesters").insert({
+        semester_insert_payload = {
             "user_id": current_user.id,
             "label": body.label,
             "is_active": body.is_active
-        }).execute()
+        }
+        if body.start_date:
+            semester_insert_payload["start_date"] = body.start_date
+        if body.end_date:
+            semester_insert_payload["end_date"] = body.end_date
+
+        response = supabase.table("semesters").insert(semester_insert_payload).execute()
 
         created_semester = response.data[0]
         new_sem_id = created_semester["id"]

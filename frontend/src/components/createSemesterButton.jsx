@@ -8,8 +8,8 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 function CreateSemesterButton() {
     const [isOpen, setIsOpen] = useState(false);
     const [semesterName, setSemesterName] = useState('');
-    const [subjects, setSubjects] = useState([]);
-    const [subjectInput, setSubjectInput] = useState('');
+    const [startDate, setStartDate] = useState('');
+    const [endDate, setEndDate] = useState('');
 
     const [classTimes, setClassTimes] = useState({
         Mon: [],
@@ -35,18 +35,7 @@ function CreateSemesterButton() {
         Sun: 0
     });
 
-    const handleAddSubject = (e) => {
-        e.preventDefault();
-        const trimmed = subjectInput.trim();
-        if (trimmed && !subjects.includes(trimmed)) {
-            setSubjects([...subjects, trimmed]);
-            setSubjectInput('');
-        }
-    };
 
-    const handleRemoveSubject = (subToRemove) => {
-        setSubjects(subjects.filter((s) => s !== subToRemove));
-    };
 
     const handleToggleRestDay = (day) => {
         if (restDays.includes(day)) {
@@ -89,12 +78,30 @@ function CreateSemesterButton() {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
+        if (!semesterName.trim()) {
+            alert('Please enter a semester name.');
+            return;
+        }
+        if (!startDate) {
+            alert('Please select a start date.');
+            return;
+        }
+        if (!endDate) {
+            alert('Please select a finish date.');
+            return;
+        }
+        if (startDate > endDate) {
+            alert('Start date cannot be after finish date.');
+            return;
+        }
+
         const { data: sessionData } = await supabase.auth.getSession();
         const token = sessionData?.session?.access_token || localStorage.getItem('access_token');
         const payload = {
             label: semesterName,
+            start_date: startDate,
+            end_date: endDate,
             is_active: true,
-            subjects: subjects,
             rest_days: restDays,
             study_hours: studyHours,
             class_times: classTimes
@@ -176,54 +183,38 @@ function CreateSemesterButton() {
                                     placeholder="e.g. Year 3 Semester 1"
                                     value={semesterName}
                                     onChange={(e) => setSemesterName(e.target.value)}
+                                    required
                                 />
                             </div>
 
                             <div className="createSemesterSectionCard">
                                 <div className="createSemesterSectionHeader">
-                                    <h3 className="createSemesterSectionTitle">Subjects</h3>
+                                    <h3 className="createSemesterSectionTitle">Semester Dates</h3>
                                     <p className="createSemesterSectionSubtext">
-                                        Add the subjects you're studying this semester.
+                                        Specify the start and finish dates for the semester.
                                     </p>
                                 </div>
-                                <div className="createSemesterPillsList">
-                                    {subjects.length === 0 ? (
-                                        <p className="createSemesterEmptyText">No subjects added yet.</p>
-                                    ) : (
-                                        subjects.map((sub) => (
-                                            <span key={sub} className="createSemesterSubjectPill">
-                                                {sub}
-                                                <button
-                                                    type="button"
-                                                    className="createSemesterRemovePillButton"
-                                                    onClick={() => handleRemoveSubject(sub)}
-                                                >
-                                                    <X size={14} />
-                                                </button>
-                                            </span>
-                                        ))
-                                    )}
-                                </div>
-                                <div className="createSemesterInputRow">
-                                    <input
-                                        className="createSemesterInput"
-                                        type="text"
-                                        placeholder="Add a subject"
-                                        value={subjectInput}
-                                        onChange={(e) => setSubjectInput(e.target.value)}
-                                        onKeyDown={(e) => {
-                                            if (e.key === 'Enter') {
-                                                handleAddSubject(e);
-                                            }
-                                        }}
-                                    />
-                                    <button
-                                        className="createSemesterAddButton"
-                                        type="button"
-                                        onClick={handleAddSubject}
-                                    >
-                                        Add
-                                    </button>
+                                <div className="createSemesterDatesRow">
+                                    <div className="createSemesterDateField">
+                                        <label className="createSemesterDateLabel">Start Date</label>
+                                        <input
+                                            className="createSemesterDateInput"
+                                            type="date"
+                                            required
+                                            value={startDate}
+                                            onChange={(e) => setStartDate(e.target.value)}
+                                        />
+                                    </div>
+                                    <div className="createSemesterDateField">
+                                        <label className="createSemesterDateLabel">Finish Date</label>
+                                        <input
+                                            className="createSemesterDateInput"
+                                            type="date"
+                                            required
+                                            value={endDate}
+                                            onChange={(e) => setEndDate(e.target.value)}
+                                        />
+                                    </div>
                                 </div>
                             </div>
 

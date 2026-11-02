@@ -433,3 +433,43 @@
     background-color: #F4F1EA;
     border-color: #B9B4A8;
 }
+
+.createSemesterDatesRow {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.createSemesterDateField {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.createSemesterDateLabel {
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    color: #555555;
+}
+
+.createSemesterDateInput {
+    font-family: inherit;
+    font-size: 14px;
+    padding: 10px 14px;
+    border: 1.5px solid #D5CEBE;
+    border-radius: 10px;
+    background-color: #FFFFFF;
+    color: #222222;
+    outline: none;
+    box-sizing: border-box;
+    width: 100%;
+    transition: border-color 0.15s ease;
+}
+
+.createSemesterDateInput:focus {
+    border-color: #1F5FA8;
+}

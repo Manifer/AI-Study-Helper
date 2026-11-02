@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
+import ConfirmationPopup from './confirmationPopup';
 import '../styles/components/deleteSemesterButton.css';
 
 function DeleteSemesterButton() {
@@ -59,32 +60,12 @@ function DeleteSemesterButton() {
             </button>
 
             {confirmStatus && (
-                <div className="deleteSemesterModalBackdrop" onClick={() => setConfirmStatus(false)}>
-                    <div
-                        className="deleteSemesterConfirmationContainer"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <p className="deleteSemesterText">Delete Semester</p>
-                        <div className="deleteSemesterYesNoContainer">
-                            <button
-                                className="deleteSemesterButtonNo"
-                                type="button"
-                                disabled={loading}
-                                onClick={() => setConfirmStatus(false)}
-                            >
-                                No
-                            </button>
-                            <button
-                                className="deleteSemesterButtonYes"
-                                type="button"
-                                disabled={loading}
-                                onClick={handleDelete}
-                            >
-                                {loading ? '...' : 'Yes'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <ConfirmationPopup
+                    title="Delete Semester"
+                    loading={loading}
+                    onConfirm={handleDelete}
+                    onCancel={() => setConfirmStatus(false)}
+                />
             )}
         </div>
     );

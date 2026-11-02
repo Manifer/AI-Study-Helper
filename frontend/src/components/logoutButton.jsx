@@ -1,37 +1,38 @@
-import { useState } from 'react'
-import '../styles/components/logoutButton.css';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
+import ConfirmationPopup from './confirmationPopup';
+import '../styles/components/logoutButton.css';
 
 function LogoutButton() {
-    
-    const [logoutStatus, setLogoutStatus] = useState(false)
+    const [logoutStatus, setLogoutStatus] = useState(false);
     const navigate = useNavigate();
-    
-    const HandleLogout = () => {
-        navigate('/login');
-    } 
 
-    return(
+    const handleLogout = () => {
+        navigate('/login');
+    };
+
+    return (
         <div>
-            <div className='buttonContainer'>
-                <button onClick={() => setLogoutStatus(true)} className='logoutButton'>
+            <div className="buttonContainer">
+                <button
+                    onClick={() => setLogoutStatus(true)}
+                    className="logoutButton"
+                    type="button"
+                >
                     <LogOut size={18} />
                     <span>Logout</span>
                 </button>
             </div>
             {logoutStatus && (
-                <div className='modalBackdrop'>
-                    <div className='logoutConfirmationContainer'>
-                        <p className='logoutText'>Logout</p>
-                        <div className='yesNoButtonContainer'>
-                            <button className='logoutButtonNo' onClick={() => setLogoutStatus(false)}>No</button>
-                            <button className='logoutButtonYes' onClick={() => HandleLogout()}>Yes</button>
-                        </div>
-                    </div>
-                </div>
+                <ConfirmationPopup
+                    title="Logout"
+                    onConfirm={handleLogout}
+                    onCancel={() => setLogoutStatus(false)}
+                />
             )}
         </div>
-    )
+    );
 }
+
 export default LogoutButton;

@@ -275,6 +275,11 @@
     background-color: #333333;
 }
 
+.editTaskSubmitButton:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
 .editTaskIconButton {
     display: inline-flex;
     align-items: center;

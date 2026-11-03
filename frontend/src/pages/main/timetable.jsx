@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Pencil, Trash2, Check, Calendar } from 'lucide-react';
 import AddTaskPopup from '../../components/addTaskPopup';
 import CreateSemesterButton from '../../components/createSemesterButton';
 import EditSemesterButton from '../../components/editSemesterButton';
 import DeleteSemesterButton from '../../components/deleteSemesterButton';
 import EditTaskButton from '../../components/editTaskButton';
+import ConfirmationPopup from '../../components/confirmationPopup';
 import '../../styles/pages/main/timetable.css';
 
 function Timetable() {
@@ -12,6 +13,9 @@ function Timetable() {
     const [tasks, setTasks] = useState([]);
     const [subtasks, setSubtasks] = useState([]);
     const [subjects, setSubjects] = useState([]);
+    const [taskToDelete, setTaskToDelete] = useState(null);
+    const [deleteLoading, setDeleteLoading] = useState(false);
+    const debounceTimersRef = useRef({});
 
     useEffect(() => {
         const activeSemesterId = localStorage.getItem('activeSemesterId');
@@ -63,12 +67,37 @@ function Timetable() {
         setSubtasks((prevSubtasks) =>
             prevSubtasks.map((st) => (st.task_id === taskId ? { ...st, is_completed: nextCompleted } : st))
         );
+
+        if (debounceTimersRef.current[taskId]) {
+            clearTimeout(debounceTimersRef.current[taskId]);
+        }
+
+        debounceTimersRef.current[taskId] = setTimeout(async () => {
+            const token = localStorage.getItem('access_token');
+            try {
+                await fetch(`http://127.0.0.1:8000/api/tasks/${taskId}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ is_completed: nextCompleted })
+                });
+            } catch (err) {
+                console.error('Error updating task status:', err);
+            }
+        }, 400);
     };
 
     const handleToggleSubtask = (subtaskId, parentTaskId) => {
+        const targetSubtask = subtasks.find((st) => st.id === subtaskId);
+        if (!targetSubtask) return;
+
+        const nextCompleted = !targetSubtask.is_completed;
+
         setSubtasks((prevSubtasks) => {
             const updatedSubtasks = prevSubtasks.map((st) =>
-                st.id === subtaskId ? { ...st, is_completed: !st.is_completed } : st
+                st.id === subtaskId ? { ...st, is_completed: nextCompleted } : st
             );
 
             const parentSubtasks = updatedSubtasks.filter((st) => st.task_id === parentTaskId);
@@ -80,6 +109,26 @@ function Timetable() {
 
             return updatedSubtasks;
         });
+
+        if (debounceTimersRef.current[subtaskId]) {
+            clearTimeout(debounceTimersRef.current[subtaskId]);
+        }
+
+        debounceTimersRef.current[subtaskId] = setTimeout(async () => {
+            const token = localStorage.getItem('access_token');
+            try {
+                await fetch(`http://127.0.0.1:8000/api/subtasks/${subtaskId}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ is_completed: nextCompleted })
+                });
+            } catch (err) {
+                console.error('Error updating subtask:', err);
+            }
+        }, 400);
     };
 
     const sortedTasks = [...tasks].sort((a, b) => {
@@ -97,6 +146,49 @@ function Timetable() {
         const dateB = b.due_date ? new Date(b.due_date) : new Date(8640000000000000);
         return dateA - dateB;
     });
+
+    const handleConfirmDelete = async () => {
+        if (!taskToDelete) return;
+        setDeleteLoading(true);
+        const token = localStorage.getItem('access_token');
+        try {
+            const response = await fetch(`http://127.0.0.1:8000/api/delete_task/${taskToDelete}`, {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+
+            if (response.ok) {
+                setTasks((prev) => prev.filter((t) => t.id !== taskToDelete));
+                setSubtasks((prev) => prev.filter((st) => st.task_id !== taskToDelete));
+                setTaskToDelete(null);
+            } else {
+                const errorData = await response.json();
+                alert(`Error: ${errorData.detail || 'Failed to delete task'}`);
+            }
+        } catch (err) {
+            console.error('Error deleting task:', err);
+            alert('Could not connect to the server.');
+        } finally {
+            setDeleteLoading(false);
+        }
+    };
+
+    const handleUpdateTask = (updatedTask, updatedSubtasks) => {
+        const matchedSubject = subjects.find((s) => s.id === updatedTask.subject_id);
+        const subjectName = matchedSubject ? matchedSubject.name : '';
+
+        setTasks((prev) =>
+            prev.map((t) => (t.id === updatedTask.id ? { ...t, ...updatedTask, subject_name: subjectName } : t))
+        );
+
+        setSubtasks((prev) => [
+            ...prev.filter((st) => st.task_id !== updatedTask.id),
+            ...updatedSubtasks
+        ]);
+    };
 
     return (
         <div className="timetablePage">
@@ -174,11 +266,13 @@ function Timetable() {
                                                             subtasks: taskSubtasks
                                                         }}
                                                         subjects={subjects}
+                                                        onUpdateTask={handleUpdateTask}
                                                     />
                                                     <button
                                                         type="button"
                                                         className="taskCardDeleteButton"
                                                         aria-label="Delete task"
+                                                        onClick={() => setTaskToDelete(task.id)}
                                                     >
                                                         <Trash2 size={15} />
                                                     </button>
@@ -205,7 +299,7 @@ function Timetable() {
                                                             onClick={() => handleToggleSubtask(st.id, task.id)}
                                                         >
                                                             <div className={st.is_completed ? 'subtaskCheckboxActive' : 'subtaskCheckbox'}>
-                                                                {st.is_completed && <Check size={11} color="#FFFFFF" strokeWidth={3} />}
+                                                                 {st.is_completed && <Check size={11} color="#FFFFFF" strokeWidth={3} />}
                                                             </div>
                                                             <span className={st.is_completed ? 'subtaskTextCompleted' : 'subtaskText'}>
                                                                 {st.description}
@@ -228,6 +322,15 @@ function Timetable() {
                     onClose={() => setAddTaskPopupStatus(false)}
                     existingTasks={tasks}
                     subjects={subjects}
+                />
+            )}
+
+            {taskToDelete && (
+                <ConfirmationPopup
+                    title="Delete Task"
+                    loading={deleteLoading}
+                    onConfirm={handleConfirmDelete}
+                    onCancel={() => setTaskToDelete(null)}
                 />
             )}
         </div>

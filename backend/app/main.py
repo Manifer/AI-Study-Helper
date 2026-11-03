@@ -647,7 +647,7 @@ def addTask(body: TaskCreateBody):
         taskRowInjection = {
             "semester_id": body.semester_id,
             "subject_id": body.subject_id,
-            "title": body.title,
+            "title": body.title.strip(),
             "type": body.type,
             "due_date": body.due_date if body.due_date else None,
             "is_completed": body.is_completed
@@ -674,3 +674,104 @@ def addTask(body: TaskCreateBody):
         return {"message": "Task created successfully", "task": insertTask.data, "subtasks": subtask_data}
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+class TaskEditBody(BaseModel):
+    task_id: str
+    subject_id: str
+    title: str
+    type: str = "Assignment"
+    due_date: str | None = None
+    subtasks: List[Dict] = []
+
+@app.put("/api/edit_task", tags=["Tasks"])
+def edit_task(body: TaskEditBody):
+    try:
+        taskRowInjection = {
+            "subject_id": body.subject_id,
+            "title": body.title.strip(),
+            "type": body.type,
+            "due_date": body.due_date if body.due_date else None
+        }
+
+        updateTask = supabase.table("tasks").update(taskRowInjection).eq("id", body.task_id).execute()
+
+        supabase.table("task_items").delete().eq("task_id", body.task_id).execute()
+
+        subtask_data = []
+        if body.subtasks and updateTask.data:
+            new_task_id = updateTask.data[0]["id"]
+            subtask_rows = []
+            for subtask in body.subtasks:
+                sub_text = subtask.get("text", "") if isinstance(subtask, dict) else str(subtask)
+                if sub_text.strip():
+                    subtask_rows.append({
+                        "task_id": new_task_id,
+                        "description": sub_text.strip(),
+                        "is_completed": False
+                    })
+            if subtask_rows:
+                insertSubTask = supabase.table("task_items").insert(subtask_rows).execute()
+                subtask_data = insertSubTask.data
+
+        return {
+            "message": "Task updated successfully",
+            "task": updateTask.data,
+            "subtasks": subtask_data
+        }
+
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.delete("/api/delete_task/{task_id}", tags=["Tasks"])
+def delete_task(task_id: str):
+    try:
+        supabase.table("task_items").delete().eq("task_id", task_id).execute()
+        supabase.table("tasks").delete().eq("id", task_id).execute()
+        return {"message": "Task deleted successfully"}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+class SubtaskUpdateBody(BaseModel):
+    is_completed: bool
+
+@app.patch("/api/subtasks/{subtask_id}", tags=["Tasks"])
+def update_subtask(subtask_id: str, body: SubtaskUpdateBody):
+    try:
+        response = (
+            supabase.table("task_items")
+            .update({"is_completed": body.is_completed})
+            .eq("id", subtask_id)
+            .execute()
+        )
+
+        if response.data and len(response.data) > 0:
+            task_id = response.data[0]["task_id"]
+            all_subtasks = supabase.table("task_items").select("is_completed").eq("task_id", task_id).execute()
+            if all_subtasks.data:
+                all_done = all(item["is_completed"] for item in all_subtasks.data)
+                supabase.table("tasks").update({"is_completed": all_done}).eq("id", task_id).execute()
+
+        return {"message": "Subtask updated successfully", "subtask": response.data}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+class TaskStatusUpdateBody(BaseModel):
+    is_completed: bool
+
+@app.patch("/api/tasks/{task_id}", tags=["Tasks"])
+def update_task_status(task_id: str, body: TaskStatusUpdateBody):
+    try:
+        response = (
+            supabase.table("tasks")
+            .update({"is_completed": body.is_completed})
+            .eq("id", task_id)
+            .execute()
+        )
+
+        supabase.table("task_items").update({"is_completed": body.is_completed}).eq("task_id", task_id).execute()
+
+        return {"message": "Task status updated successfully", "task": response.data}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+

@@ -2,9 +2,9 @@ import { useState, useEffect } from 'react';
 import { Pencil, X } from 'lucide-react';
 import '../styles/components/editTaskButton.css';
 
-// need to pass in the task information that i pull in on the timetable page
-function EditTaskButton({ task, subjects = [] }) {
+function EditTaskButton({ task, subjects = [], onUpdateTask }) {
     const [isEditing, setIsEditing] = useState(false);
+    const [loading, setLoading] = useState(false);
     const [title, setTitle] = useState('');
     const [subject, setSubject] = useState('');
     const [type, setType] = useState('Assignment');
@@ -44,11 +44,52 @@ function EditTaskButton({ task, subjects = [] }) {
         setSubtasks((prev) => prev.filter((st) => st.id !== id));
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        setIsEditing(false);
-    };
 
+        if (!title.trim()) {
+            alert('Please enter a task title.');
+            return;
+        }
+
+        setLoading(true);
+        const token = localStorage.getItem('access_token');
+        const payload = {
+            task_id: task.id,
+            subject_id: subject,
+            title: title.trim(),
+            type: type,
+            due_date: dueDate || null,
+            subtasks: subtasks
+        };
+
+        try {
+            const response = await fetch('http://127.0.0.1:8000/api/edit_task', {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(payload)
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                if (onUpdateTask && data.task && data.task[0]) {
+                    onUpdateTask(data.task[0], data.subtasks || []);
+                }
+                setIsEditing(false);
+            } else {
+                const errorData = await response.json();
+                alert(`Error: ${errorData.detail || 'Failed to edit task'}`);
+            }
+        } catch (err) {
+            console.error('Network error edit task:', err);
+            alert('Could not connect to the server.');
+        } finally {
+            setLoading(false);
+        }
+    };
     return (
         <>
             <button
@@ -180,8 +221,8 @@ function EditTaskButton({ task, subjects = [] }) {
                             </div>
 
                             <div className="editTaskModalFooter">
-                                <button className="editTaskSubmitButton" type="submit">
-                                    Save changes
+                                <button className="editTaskSubmitButton" type="submit" disabled={loading}>
+                                    {loading ? 'Saving...' : 'Save changes'}
                                 </button>
                             </div>
                         </form>

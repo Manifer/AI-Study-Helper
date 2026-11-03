@@ -54,6 +54,19 @@ function CreateSemesterButton() {
 
     const handleAddClassTime = (day) => {
         if (!startTimeInput || !endTimeInput) return;
+
+        const [startH, startM] = startTimeInput.split(':').map(Number);
+        const [endH, endM] = endTimeInput.split(':').map(Number);
+        const startMinutes = startH * 60 + startM;
+        const endMinutes = endH * 60 + endM;
+
+        if (endMinutes <= startMinutes) {
+            alert('Class end time must be after the start time.');
+            return;
+        }
+
+
+
         const formatTime = (timeStr) => {
             const [h, m] = timeStr.split(':').map(Number);
             const period = h >= 12 ? 'pm' : 'am';
@@ -61,11 +74,44 @@ function CreateSemesterButton() {
             return `${hour12}:${m.toString().padStart(2, '0')} ${period}`;
         };
         const label = `${formatTime(startTimeInput)}-${formatTime(endTimeInput)}`;
+
+        const parseMinutes = (slotStr) => {
+            const parts = slotStr.split('-');
+            if (parts.length !== 2) return null;
+            const parseSingle = (s) => {
+                const match = s.trim().match(/^(\d{1,2}):(\d{2})\s*(am|pm)$/i);
+                if (!match) return null;
+                let h = parseInt(match[1], 10);
+                const m = parseInt(match[2], 10);
+                const p = match[3].toLowerCase();
+                if (p === 'pm' && h !== 12) h += 12;
+                if (p === 'am' && h === 12) h = 0;
+                return h * 60 + m;
+            };
+            const sMin = parseSingle(parts[0]);
+            const eMin = parseSingle(parts[1]);
+            return (sMin !== null && eMin !== null) ? [sMin, eMin] : null;
+        };
+
+        const hasOverlap = (classTimes[day] || []).some((existing) => {
+            const span = parseMinutes(existing);
+            if (!span) return false;
+            const [exStart, exEnd] = span;
+            return Math.max(startMinutes, exStart) < Math.min(endMinutes, exEnd);
+        });
+
+        if (hasOverlap) {
+            alert('This class time overlaps with an existing class on ' + day + '.');
+            return;
+        }
+
         setClassTimes((prev) => ({
             ...prev,
             [day]: [...prev[day], label]
         }));
         setActiveAddingDay(null);
+        setStartTimeInput('09:00');
+        setEndTimeInput('11:00');
     };
 
     const handleRemoveClassTime = (day, index) => {
@@ -282,7 +328,11 @@ function CreateSemesterButton() {
                                                 <button
                                                     className="createSemesterSmallAddButton"
                                                     type="button"
-                                                    onClick={() => setActiveAddingDay(day)}
+                                                    onClick={() => {
+                                                        setStartTimeInput('09:00');
+                                                        setEndTimeInput('11:00');
+                                                        setActiveAddingDay(day);
+                                                    }}
                                                 >
                                                     <Plus size={16} />
                                                 </button>

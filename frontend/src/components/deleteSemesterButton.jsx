@@ -20,7 +20,7 @@ function DeleteSemesterButton() {
             const { data: sessionData } = await supabase.auth.getSession();
             const token = sessionData?.session?.access_token || localStorage.getItem('access_token');
 
-            const response = await fetch(`http://127.0.0.1:8000/api/semesters/${activeSemesterId}`, {
+            const response = await fetch(`http://127.0.0.1:8000/api/delete_semester/${activeSemesterId}`, {
                 method: 'DELETE',
                 headers: {
                     'Content-Type': 'application/json',

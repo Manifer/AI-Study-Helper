@@ -215,7 +215,6 @@ class SemesterCreateRequest(BaseModel):
     class_times: Dict[str, List[str]] = {}
 
 @app.post("/api/create_semester", tags=["Schedule"])
-@app.post("/api/semesters", tags=["Schedule"])
 def create_semester(body: SemesterCreateRequest, current_user = Depends(get_current_user)):
     try:
         if body.is_active:
@@ -288,8 +287,68 @@ def create_semester(body: SemesterCreateRequest, current_user = Depends(get_curr
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+class SemesterUpdateRequest(BaseModel):
+    rest_days: List[str] = []
+    study_hours: Dict[str, float] = {}
+    class_times: Dict[str, List[str]] = {}
+    is_active: bool
 
-@app.delete("/api/semesters/{semester_id}", tags=["Schedule"])
+@app.put("/api/edit_semester/{semester_id}", tags=["Schedule"])    
+def edit_semester(body: SemesterUpdateRequest, semester_id: str, current_user = Depends(get_current_user)):
+    try:
+        sem_res = (
+            supabase.table("semesters")
+            .select("*")
+            .eq("id", semester_id)
+            .eq("user_id", current_user.id)
+            .execute()
+        )
+        if not sem_res.data:
+            raise HTTPException(status_code=404, detail="Semester not found")
+
+        if body.is_active:
+            supabase.table("semesters").update({"is_active": False}).eq("user_id", current_user.id).execute()
+            supabase.table("semesters").update({"is_active": True}).eq("id", semester_id).execute()
+        else:
+            supabase.table("semesters").update({"is_active": False}).eq("id", semester_id).execute()   
+
+        for day_name, weekday_num in DAYS_MAP.items():
+            if day_name in body.rest_days:
+                is_rest = True
+                hours = 0.0
+            else:
+                is_rest = False
+                if day_name in body.study_hours:
+                    hours = float(body.study_hours[day_name])
+                else:
+                    hours = 0.0
+
+            supabase.table("days").update({
+                "is_rest_day": is_rest,
+                "target_study_hours": hours
+            }).eq("semester_id", semester_id).eq("weekday", weekday_num).execute()
+
+        supabase.table("class_sessions").delete().eq("semester_id", semester_id).execute()
+
+        if body.class_times:
+            class_rows = []
+            for day_name, time_slots in body.class_times.items():
+                weekday_num = DAYS_MAP.get(day_name, 1)
+                for slot in time_slots:
+                    st, et = parse_class_time_slot(slot)
+                    class_rows.append({
+                        "semester_id": semester_id,
+                        "weekday": weekday_num,
+                        "start_time": st,
+                        "end_time": et
+                    })
+            if class_rows:
+                supabase.table("class_sessions").insert(class_rows).execute()
+        return {"message": "Semester edited successfully"}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.delete("/api/delete_semester/{semester_id}", tags=["Schedule"])
 def delete_semester(semester_id: str, current_user = Depends(get_current_user)):
     """Deletes a semester and all its associated data (class sessions, days, subjects)."""
     try:
@@ -308,6 +367,10 @@ def delete_semester(semester_id: str, current_user = Depends(get_current_user)):
         supabase.table("class_sessions").delete().eq("semester_id", semester_id).execute()
         supabase.table("days").delete().eq("semester_id", semester_id).execute()
         
+        try:
+            supabase.table("tasks").delete().eq("semester_id", semester_id).execute()
+        except Exception:
+            pass
         try:
             supabase.table("deadlines").delete().eq("semester_id", semester_id).execute()
         except Exception:
@@ -519,34 +582,95 @@ def get_quiz_questions(quiz_id: str = None, current_user = Depends(get_current_u
     response = query.execute()
     return {"quiz_questions": response.data}
 
-
 # ==============================================================================
-# 8. EXAMPLE MUTATIONS (Reference for creating resources)
+# 8. Tasks
 # ==============================================================================
 
-# class CreateQuizPayload(BaseModel):
-#     summary_id: str
-#     title: str
+@app.get("/api/get_task_info", tags=["Tasks"])
+def get_task_info(semester_id: str):
+    try:
+        response = supabase.table("tasks").select("*").eq("semester_id", semester_id).execute()
+        taskData = []
+        subTaskData = []
+        
+        if response.data:
+            for task in response.data:
+                getSubject = supabase.table("subjects").select("*").eq("id", task["subject_id"]).execute()
+                taskData.append({
+                    "id": task["id"],
+                    "title": task["title"],
+                    "type": task["type"],
+                    "due_date": task["due_date"],
+                    "is_completed": task["is_completed"],
+                    "subject_name": getSubject.data[0]["name"] if (getSubject.data and len(getSubject.data) > 0) else ""
+                })
 
-# @app.post("/api/quizzes", status_code=status.HTTP_201_CREATED, tags=["Quizzes"])
-# def create_quiz(payload: CreateQuizPayload):
-#     try:
-#         quiz_data = {
-#             "summary_id": payload.summary_id,
-#             "title": payload.title
-#         }
-#         response = supabase.table("quizzes").insert(quiz_data).execute()
-#         if not response.data:
-#             raise HTTPException(
-#                 status_code=status.HTTP_400_BAD_REQUEST,
-#                 detail="Could not insert quiz record."
-#             )
-#         return {
-#             "message": "Quiz created successfully",
-#             "quiz": response.data[0]
-#         }
-#     except Exception as e:
-#         raise HTTPException(
-#             status_code=status.HTTP_400_BAD_REQUEST,
-#             detail=str(e)
-#         )
+                getSubTask = supabase.table("task_items").select("*").eq("task_id", task["id"]).execute()
+                for subTask in getSubTask.data:
+                    subTaskData.append({
+                        "id": subTask["id"],
+                        "task_id": task["id"], 
+                        "description": subTask["description"],
+                        "is_completed": subTask["is_completed"],
+                    })
+        return [taskData, subTaskData]
+            
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+class TaskCreateBody(BaseModel):
+    semester_id: str
+    subject_id: str
+    title: str
+    type: str = "Assignment"
+    due_date: str | None = None
+    is_completed: bool = False
+    subtasks: List[Dict] = []
+
+@app.post("/api/add_task", tags=["Tasks"])
+def addTask(body: TaskCreateBody):
+    try:
+        # Check for duplicate task title in this semester
+        existing_task = (
+            supabase.table("tasks")
+            .select("id")
+            .eq("semester_id", body.semester_id)
+            .ilike("title", body.title.strip())
+            .execute()
+        )
+        if existing_task.data:
+            raise HTTPException(
+                status_code=400,
+                detail=f"A task named '{body.title.strip()}' already exists in this semester."
+            )
+
+        taskRowInjection = {
+            "semester_id": body.semester_id,
+            "subject_id": body.subject_id,
+            "title": body.title,
+            "type": body.type,
+            "due_date": body.due_date if body.due_date else None,
+            "is_completed": body.is_completed
+        }
+
+        insertTask = supabase.table("tasks").insert(taskRowInjection).execute()
+
+        subtask_data = []
+        if body.subtasks and insertTask.data:
+            new_task_id = insertTask.data[0]["id"]
+            subtask_rows = []
+            for subtask in body.subtasks:
+                sub_text = subtask.get("text", "") if isinstance(subtask, dict) else str(subtask)
+                if sub_text.strip():
+                    subtask_rows.append({
+                        "task_id": new_task_id,
+                        "description": sub_text.strip(),
+                        "is_completed": False
+                    })
+            if subtask_rows:
+                insertSubTask = supabase.table("task_items").insert(subtask_rows).execute()
+                subtask_data = insertSubTask.data
+
+        return {"message": "Task created successfully", "task": insertTask.data, "subtasks": subtask_data}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))

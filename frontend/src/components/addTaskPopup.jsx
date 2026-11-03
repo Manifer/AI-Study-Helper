@@ -1,13 +1,19 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import '../styles/components/addTaskPopup.css';
 
-function AddTaskPopup({ onClose }) {
+function AddTaskPopup({ onClose, existingTasks = [], subjects = [] }) {
     const [title, setTitle] = useState('');
-    const [subject, setSubject] = useState('');
+    const [subject, setSubject] = useState(subjects[0]?.id || '');
     const [type, setType] = useState('Assignment');
     const [dueDate, setDueDate] = useState('');
     const [subtasks, setSubtasks] = useState([]);
+
+    useEffect(() => {
+        if (!subject && subjects.length > 0) {
+            setSubject(subjects[0].id);
+        }
+    }, [subjects, subject]);
 
     const handleAddSubtask = () => {
         setSubtasks((prev) => [...prev, { id: Date.now(), text: '' }]);
@@ -23,10 +29,71 @@ function AddTaskPopup({ onClose }) {
         setSubtasks((prev) => prev.filter((st) => st.id !== id));
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        if (onClose) {
-            onClose();
+
+        if (!title.trim()) {
+            alert('Please enter a task name.');
+            return;
+        }
+
+        if (!dueDate) {
+            alert('Please select a due date.');
+            return;
+        }
+
+        if (!subjects || subjects.length === 0 || !subject) {
+            alert('Please add a subject to your semester before creating a task.');
+            return;
+        }
+
+        const isDuplicate = existingTasks.some(
+            (t) => t.title && t.title.trim().toLowerCase() === title.trim().toLowerCase()
+        );
+        if (isDuplicate) {
+            alert(`A task named "${title.trim()}" already exists in this semester.`);
+            return;
+        }
+
+        const token = localStorage.getItem('access_token');
+        const activeSemesterId = localStorage.getItem('activeSemesterId');
+        if (!activeSemesterId) {
+            alert('No active semester found.');
+            return;
+        }
+
+        const payload = {
+            semester_id: activeSemesterId,
+            subject_id: subject,
+            title: title.trim(),
+            type: type,
+            due_date: dueDate,
+            is_completed: false,
+            subtasks: subtasks
+        };
+
+        try {
+            const response = await fetch('http://127.0.0.1:8000/api/add_task', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(payload)
+            });
+
+            if (response.ok) {
+                if (onClose) {
+                    onClose();
+                }
+                window.location.reload();
+            } else {
+                const errorData = await response.json();
+                alert(`Error: ${errorData.detail || 'Failed to add task'}`);
+            }
+        } catch (err) {
+            console.error('Network error creating task:', err);
+            alert('Could not connect to the server.');
         }
     };
 
@@ -76,8 +143,11 @@ function AddTaskPopup({ onClose }) {
                                 value={subject}
                                 onChange={(e) => setSubject(e.target.value)}
                             >
-                                <option value="">Select subject</option>
-                                <option value="Data structures">Data structures</option>
+                                {subjects.map((sub) => (
+                                    <option key={sub.id} value={sub.id}>
+                                        {sub.name}
+                                    </option>
+                                ))}
                             </select>
                         </div>
 
@@ -147,13 +217,6 @@ function AddTaskPopup({ onClose }) {
                     </div>
 
                     <div className="addTaskModalFooter">
-                        <button
-                            className="addTaskCancelButton"
-                            type="button"
-                            onClick={onClose}
-                        >
-                            Cancel
-                        </button>
                         <button className="addTaskSubmitButton" type="submit">
                             Add task
                         </button>

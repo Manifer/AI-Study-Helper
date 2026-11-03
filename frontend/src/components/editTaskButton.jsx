@@ -3,7 +3,7 @@ import { Pencil, X } from 'lucide-react';
 import '../styles/components/editTaskButton.css';
 
 // need to pass in the task information that i pull in on the timetable page
-function EditTaskButton({ task }) {
+function EditTaskButton({ task, subjects = [] }) {
     const [isEditing, setIsEditing] = useState(false);
     const [title, setTitle] = useState('');
     const [subject, setSubject] = useState('');
@@ -14,18 +14,21 @@ function EditTaskButton({ task }) {
     useEffect(() => {
         if (isEditing && task) {
             setTitle(task.title || '');
-            setSubject(task.subject || '');
+            setSubject(task.subject_id || task.subject || '');
             setType(task.type || 'Assignment');
-            setDueDate(task.dueDate || task.due_date || '');
+            setDueDate(task.due_date || task.dueDate || '');
             setSubtasks(
                 task.subtasks && task.subtasks.length > 0
-                    ? task.subtasks.map((st, idx) =>
-                          typeof st === 'string' ? { id: idx + 1, text: st } : st
-                      )
+                    ? task.subtasks.map((st, idx) => ({
+                          id: st.id || idx + 1,
+                          text: typeof st === 'string' ? st : (st.description || st.text || '')
+                      }))
                     : []
             );
         }
     }, [isEditing, task]);
+
+
 
     const handleAddSubtask = () => {
         setSubtasks((prev) => [...prev, { id: Date.now(), text: '' }]);
@@ -49,12 +52,12 @@ function EditTaskButton({ task }) {
     return (
         <>
             <button
-                className="editTaskIconButton"
+                className="taskCardIconButton"
                 type="button"
                 onClick={() => setIsEditing(true)}
                 aria-label="Edit task"
             >
-                <Pencil size={16} />
+                <Pencil size={15} />
             </button>
 
             {isEditing && (
@@ -103,8 +106,11 @@ function EditTaskButton({ task }) {
                                         value={subject}
                                         onChange={(e) => setSubject(e.target.value)}
                                     >
-                                        <option value="">Select subject</option>
-                                        <option value="Data structures">Data structures</option>
+                                        {subjects.map((sub) => (
+                                            <option key={sub.id} value={sub.id}>
+                                                {sub.name}
+                                            </option>
+                                        ))}
                                     </select>
                                 </div>
 
@@ -174,13 +180,6 @@ function EditTaskButton({ task }) {
                             </div>
 
                             <div className="editTaskModalFooter">
-                                <button
-                                    className="editTaskCancelButton"
-                                    type="button"
-                                    onClick={() => setIsEditing(false)}
-                                >
-                                    Cancel
-                                </button>
                                 <button className="editTaskSubmitButton" type="submit">
                                     Save changes
                                 </button>

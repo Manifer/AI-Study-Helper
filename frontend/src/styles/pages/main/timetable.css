@@ -95,6 +95,15 @@
     border: 1.5px solid #E2DDD5;
     border-radius: 16px;
     box-sizing: border-box;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.timetableBoxPlaceholder {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 15px;
+    color: #A0988A;
 }
 
 .timetableRightSection {
@@ -144,8 +153,272 @@
     width: 100%;
     flex: 1;
     min-height: 0;
-    background-color: #FFFFFF;
+    background-color: #F4F1EA;
     border: 1.5px solid #E2DDD5;
     border-radius: 16px;
     box-sizing: border-box;
+    padding: 14px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: #D5CEBE transparent;
+    display: flex;
+    flex-direction: column;
+}
+
+.tasksEmptyPlaceholder {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex: 1;
+    min-height: 100%;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 15px;
+    color: #A0988A;
+}
+
+.tasksBox::-webkit-scrollbar {
+    width: 6px;
+}
+
+.tasksBox::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.tasksBox::-webkit-scrollbar-thumb {
+    background: #D5CEBE;
+    border-radius: 4px;
+}
+
+.tasksList {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+}
+
+.taskCard {
+    background-color: #FFFFFF;
+    border: 1.5px solid #EAE6DF;
+    border-radius: 16px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.taskCard:hover {
+    border-color: #D5CEBE;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.taskCardHeader {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.taskCardTitle {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 16px;
+    font-weight: bold;
+    color: #111111;
+    margin: 0;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.taskCardTitleCompleted {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 16px;
+    font-weight: bold;
+    color: #8C867A;
+    text-decoration: line-through;
+    margin: 0;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.taskCardActions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.taskCardCompleteButton {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1.5px solid #C8C2B5;
+    background-color: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    transition: border-color 0.15s ease;
+}
+
+.taskCardCompleteButton:hover {
+    border-color: #1F5FA8;
+}
+
+.taskCardCompleteButtonActive {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: none;
+    background-color: #1F5FA8;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+
+.taskCardIconButton {
+    background: transparent;
+    border: none;
+    color: #9C9588;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px;
+    border-radius: 4px;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.taskCardIconButton:hover {
+    color: #222222;
+    background-color: #F4F1EA;
+}
+
+.taskCardDeleteButton {
+    background: transparent;
+    border: none;
+    color: #E06D6D;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px;
+    border-radius: 4px;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.taskCardDeleteButton:hover {
+    color: #B91C1C;
+    background-color: #FEE2E2;
+}
+
+.taskCardTagsRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.taskSubjectTag {
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    background-color: #EBF3FA;
+    color: #1F5FA8;
+    padding: 3px 10px;
+    border-radius: 12px;
+}
+
+.taskTypeTag {
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    background-color: #F3F1EC;
+    color: #666666;
+    padding: 3px 10px;
+    border-radius: 12px;
+}
+
+.taskDueDateTag {
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    color: #777777;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.taskDueDateTagUrgent {
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    color: #DC2626;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.taskSubtasksList {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.subtaskItem {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.subtaskCheckbox {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border: 1.5px solid #C8C2B5;
+    background-color: #FFFFFF;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease;
+    flex-shrink: 0;
+}
+
+.subtaskItem:hover .subtaskCheckbox {
+    border-color: #1F5FA8;
+}
+
+.subtaskCheckboxActive {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border: none;
+    background-color: #1F5FA8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+.subtaskText {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 13.5px;
+    color: #333333;
+}
+
+.subtaskTextCompleted {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 13.5px;
+    color: #8C867A;
+    text-decoration: line-through;
 }

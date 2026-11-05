@@ -14,7 +14,15 @@ function EditTaskButton({ task, subjects = [], onUpdateTask }) {
     useEffect(() => {
         if (isEditing && task) {
             setTitle(task.title || '');
-            setSubject(task.subject_id || task.subject || '');
+            let initialSubjectId = task.subject_id || '';
+            if (!initialSubjectId && task.subject_name) {
+                const found = subjects.find((s) => s.name === task.subject_name);
+                if (found) initialSubjectId = found.id;
+            }
+            if (!initialSubjectId && subjects.length > 0) {
+                initialSubjectId = subjects[0].id;
+            }
+            setSubject(initialSubjectId);
             setType(task.type || 'Assignment');
             setDueDate(task.due_date || task.dueDate || '');
             setSubtasks(
@@ -26,7 +34,7 @@ function EditTaskButton({ task, subjects = [], onUpdateTask }) {
                     : []
             );
         }
-    }, [isEditing, task]);
+    }, [isEditing, task, subjects]);
 
 
 
@@ -49,6 +57,11 @@ function EditTaskButton({ task, subjects = [], onUpdateTask }) {
 
         if (!title.trim()) {
             alert('Please enter a task title.');
+            return;
+        }
+
+        if (!subject) {
+            alert('Please select a subject.');
             return;
         }
 

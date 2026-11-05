@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import '../styles/components/addTaskPopup.css';
 
-function AddTaskPopup({ onClose, existingTasks = [], subjects = [] }) {
+function AddTaskPopup({ onClose, existingTasks = [], subjects = [], onAddTask }) {
     const [title, setTitle] = useState('');
     const [subject, setSubject] = useState(subjects[0]?.id || '');
     const [type, setType] = useState('Assignment');
@@ -83,10 +83,13 @@ function AddTaskPopup({ onClose, existingTasks = [], subjects = [] }) {
             });
 
             if (response.ok) {
+                const data = await response.json();
+                if (onAddTask && data.task && data.task[0]) {
+                    onAddTask(data.task[0], data.subtasks || []);
+                }
                 if (onClose) {
                     onClose();
                 }
-                window.location.reload();
             } else {
                 const errorData = await response.json();
                 alert(`Error: ${errorData.detail || 'Failed to add task'}`);

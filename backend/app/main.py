@@ -598,6 +598,7 @@ def get_task_info(semester_id: str):
                 getSubject = supabase.table("subjects").select("*").eq("id", task["subject_id"]).execute()
                 taskData.append({
                     "id": task["id"],
+                    "subject_id": task["subject_id"],
                     "title": task["title"],
                     "type": task["type"],
                     "due_date": task["due_date"],
@@ -686,6 +687,9 @@ class TaskEditBody(BaseModel):
 @app.put("/api/edit_task", tags=["Tasks"])
 def edit_task(body: TaskEditBody):
     try:
+        if not body.subject_id or not body.subject_id.strip():
+            raise HTTPException(status_code=400, detail="Please select a valid subject.")
+
         taskRowInjection = {
             "subject_id": body.subject_id,
             "title": body.title.strip(),

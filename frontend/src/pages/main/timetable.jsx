@@ -190,6 +190,20 @@ function Timetable() {
         ]);
     };
 
+    const handleAddTask = (newTask, newSubtasks) => {
+        const matchedSubject = subjects.find((s) => s.id === newTask.subject_id);
+        const subjectName = matchedSubject ? matchedSubject.name : '';
+
+        setTasks((prev) => [
+            ...prev,
+            { ...newTask, subject_name: subjectName }
+        ]);
+
+        if (newSubtasks && newSubtasks.length > 0) {
+            setSubtasks((prev) => [...prev, ...newSubtasks]);
+        }
+    };
+
     return (
         <div className="timetablePage">
             <div className="timetableHeader">
@@ -322,6 +336,7 @@ function Timetable() {
                     onClose={() => setAddTaskPopupStatus(false)}
                     existingTasks={tasks}
                     subjects={subjects}
+                    onAddTask={handleAddTask}
                 />
             )}
 

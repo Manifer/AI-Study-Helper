@@ -4,6 +4,7 @@ import SummaryPopup from '../../components/summaryPopup.jsx'
 import QuizInfoPopup from '../../components/quizInfoPopup.jsx'
 import QuizPopup from '../../components/quizPopup.jsx'
 import ManageSubjectsPopup from '../../components/manageSubjectsPopup.jsx';
+import AddSubjectPopup from '../../components/addSubjectPopup.jsx';
 import { formatDate } from '../../utils/formatDate';
 import '../../styles/pages/main/subjects.css'
 
@@ -50,6 +51,26 @@ function Subjects() {
 
     const [quizActive, setQuizActive] = useState(false);
     const [manageSubjectsPopupStatus, setManageSubjectsPopupStatus] = useState(false);
+    const [addSubjectPopupStatus, setAddSubjectPopupStatus] = useState(false);
+
+
+    const sortedSubjects = [...subjects].sort((firstSubject, secondSubject) => {
+        const isFirstActive = firstSubject.is_active_in_schedule !== false;
+        const isSecondActive = secondSubject.is_active_in_schedule !== false;
+        if (isFirstActive === isSecondActive) {
+            return 0;
+        }
+        if (isFirstActive) {
+            return -1;
+        }
+        return 1;
+    });
+    const handleAddNewSubject = (newSubject) => {
+        setSubjects((prev) => [...prev, newSubject]);
+        if (!subject) {
+            setSubject(newSubject);
+        }
+    };
 
     const handleSaveSubjectStatuses = (updatedList) => {
         const updatedSubjects = subjects.map((currentSubject) => {
@@ -197,33 +218,39 @@ function Subjects() {
             )}
             <p className='subjectPageTitle'>Subjects</p>
             <div className='subjectPillsRow'>
-                <div className='subjectPills'>
-                    {subjects.map((sub) => {
-                        const isSelected = subject?.id === sub.id;
-                        const isInactive = sub.is_active_in_schedule === false;
+                <div className='subjectPillsContainer'>
+                    <div className='subjectPillsScrollBox'>
+                        {sortedSubjects.map((subjectItem) => {
+                            const isSelected = subject?.id === subjectItem.id;
+                            const isInactive = subjectItem.is_active_in_schedule === false;
 
-                        let pillClass = 'subjectPill';
-                        if (isSelected) {
-                            pillClass = 'subPillActive';
-                        } else if (isInactive) {
-                            pillClass = 'subjectPillInactive';
-                        }
+                            let pillClass = 'subjectPill';
+                            if (isSelected) {
+                                pillClass = 'subPillActive';
+                            } else if (isInactive) {
+                                pillClass = 'subjectPillInactive';
+                            }
 
-                        return (
-                            <button
-                                className={pillClass}
-                                key={sub.id} 
-                                onClick={() => setSubject(sub)}
-                                title={isInactive ? `${sub.name} (Not in active timetable schedule)` : sub.name}
-                            >
-                                <span className='subjectPillName'>{sub.name}</span>
-                                {isInactive && (
-                                    <span className='pillOffBadge'>(Off)</span>
-                                )}
-                            </button>
-                        );
-                    })}
-                    <button className='addSubject'>
+                            return (
+                                <button
+                                    className={pillClass}
+                                    key={subjectItem.id} 
+                                    onClick={() => setSubject(subjectItem)}
+                                    title={isInactive ? `${subjectItem.name} (Not in active timetable schedule)` : subjectItem.name}
+                                >
+                                    <span className='subjectPillName'>{subjectItem.name}</span>
+                                    {isInactive && (
+                                        <span className='pillOffBadge'>(Off)</span>
+                                    )}
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <button
+                        type='button'
+                        className='addSubject'
+                        onClick={() => setAddSubjectPopupStatus(true)}
+                    >
                         + Add Subject
                     </button>
                 </div>
@@ -354,6 +381,14 @@ function Subjects() {
                     onClose={() => setManageSubjectsPopupStatus(false)}
                     subjects={subjects}
                     onSave={handleSaveSubjectStatuses}
+                />
+            )}
+
+            {addSubjectPopupStatus && (
+                <AddSubjectPopup
+                    onClose={() => setAddSubjectPopupStatus(false)}
+                    existingSubjects={subjects}
+                    onAddSubject={handleAddNewSubject}
                 />
             )}
         </div>

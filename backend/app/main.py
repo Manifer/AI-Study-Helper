@@ -554,6 +554,25 @@ def subject_status_change(body: SubjectUpdateStatus):
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+class AddSubject(BaseModel):
+    semester_id: str
+    name: str
+    is_active_in_schedule: bool = True
+
+@app.post("/api/add_subject", tags=["Subjects"])
+def add_subject(body: AddSubject):
+    try:
+        subjectRowInjection = {
+            "semester_id": body.semester_id,
+            "name": body.name,
+            "is_active_in_schedule": body.is_active_in_schedule,
+        }
+
+        insertSubject = supabase.table("subjects").insert(subjectRowInjection).execute()
+        return {"message": "Subject added", "subject": insertSubject.data[0] if insertSubject.data else {}}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))    
+
 # ==============================================================================
 # 6. SUMMARY POPUP / MODAL
 #    Used in: Summary popup / details modal

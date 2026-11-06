@@ -1,0 +1,119 @@
+.addSubjectModalBackdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: rgba(0, 0, 0, 0.45);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.addSubjectCard {
+    width: 90%;
+    max-width: 440px;
+    background-color: #FFFFFF;
+    border-radius: 18px;
+    padding: 26px 30px;
+    box-sizing: border-box;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+    display: flex;
+    flex-direction: column;
+}
+
+.addSubjectHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.addSubjectTitle {
+    font-family: inherit;
+    font-size: 24px;
+    font-weight: bold;
+    color: #111111;
+    margin: 0;
+}
+
+.addSubjectCloseButton {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: #666666;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    border-radius: 6px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.addSubjectCloseButton:hover {
+    background-color: #F4F1EA;
+    color: #111111;
+}
+
+.addSubjectFormGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 24px;
+}
+
+.addSubjectFormLabel {
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    color: #555555;
+    margin: 0;
+}
+
+.addSubjectFormInput {
+    font-family: inherit;
+    font-size: 15px;
+    padding: 10px 14px;
+    border: 1.5px solid #D5CEBE;
+    border-radius: 10px;
+    background-color: #FFFFFF;
+    color: #222222;
+    outline: none;
+    box-sizing: border-box;
+    width: 100%;
+    transition: border-color 0.15s ease;
+}
+
+.addSubjectFormInput:focus {
+    border-color: #1F5FA8;
+}
+
+.addSubjectModalFooter {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+}
+
+.addSubjectSubmitButton {
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    padding: 9px 22px;
+    border-radius: 10px;
+    border: 1px solid #111111;
+    background-color: #111111;
+    color: #FFFFFF;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.addSubjectSubmitButton:hover:not(:disabled) {
+    background-color: #333333;
+}
+
+.addSubjectSubmitButton:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

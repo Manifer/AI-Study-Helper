@@ -17,6 +17,9 @@
     background-color: #FFFFFF;
     border-radius: 20px;
     font-family: Georgia, 'Times New Roman', Times, serif;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
 }
 
 .summaryHeader {
@@ -26,6 +29,7 @@
     padding-left: 20px;
     padding-right: 20px;
     padding-bottom: 8px;
+    flex-shrink: 0;
 }
 
 .headerRow {
@@ -33,21 +37,29 @@
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
+    gap: 16px;
+    min-width: 0;
 }
 
 .titleIcon {
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 5px;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
 }
 
 .summaryTitle {
     font-family: inherit;
-    font-size: 30px;
+    font-size: 28px;
     font-weight: bold;
     color: #111111;
     margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
 }
 
 .summaryDate {
@@ -62,12 +74,14 @@
     border: none;
     background-color: transparent;
     cursor: pointer;
+    flex-shrink: 0;
 }
 
 .headerButtonClose {
     border: none;
     background-color: transparent;
     cursor: pointer;
+    flex-shrink: 0;
 }
 
 .headerButtonPen:hover {
@@ -85,7 +99,8 @@
     padding: 32px 44px;
     background-color: #F7F5F0;
     overflow-y: auto;
-    height: 65%;
+    flex: 1;
+    min-height: 0;
 }
 
 .summaryBody::-webkit-scrollbar {
@@ -170,6 +185,7 @@
     align-items: center;
     padding: 14px 18px;
     border-top: #E7E3DA 1px solid;
+    flex-shrink: 0;
 }
 
 .generateQuiz {

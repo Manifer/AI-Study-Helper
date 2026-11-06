@@ -13,7 +13,7 @@ function QuizInfoPopup({title, subject, attempts = [], questionsCount, date, sum
                     <div className='quizInfoHeader'>
                         <div className='headerRow'>
                             <div className='titleIcon'>
-                                <p className='quizInfoTitle'>{title}</p>
+                                <p className='quizInfoTitle' title={title}>{title}</p>
                                 <button className='headerButtonPen'>
                                     <PencilLine size={20}/>
                                 </button>
@@ -40,7 +40,7 @@ function QuizInfoPopup({title, subject, attempts = [], questionsCount, date, sum
                         {/* generated from */}
                         <div className='generatedFromContainer'>
                             <p className='generateFrom'>Generated from</p>
-                            <div className='source'>
+                            <div className='source' title={summary || 'Untitled Summary'}>
                                 <File size={18}/>
                                 <p>{summary || 'Untitled Summary'}</p>
                             </div>

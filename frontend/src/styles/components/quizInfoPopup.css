@@ -17,6 +17,9 @@
     background-color: #FFFFFF;
     border-radius: 20px;
     font-family: Georgia, 'Times New Roman', Times, serif;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
 }
 
 .quizInfoHeader {
@@ -27,6 +30,7 @@
     padding-right: 20px;
     padding-bottom: 8px;
     border-bottom: #F7F5F0 3px solid;
+    flex-shrink: 0;
 }
 
 .headerRow {
@@ -34,33 +38,43 @@
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
+    gap: 16px;
+    min-width: 0;
 }
 
 .titleIcon {
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 5px;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
 }
 
 .quizInfoTitle {
     font-family: inherit;
-    font-size: 30px;
+    font-size: 28px;
     font-weight: bold;
     color: #111111;
     margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
 }
 
 .headerButtonPen {
     border: none;
     background-color: transparent;
     cursor: pointer;
+    flex-shrink: 0;
 }
 
 .headerButtonClose {
     border: none;
     background-color: transparent;
     cursor: pointer;
+    flex-shrink: 0;
 }
 
 .headerButtonPen:hover {
@@ -87,7 +101,8 @@
     padding: 32px 44px;
     background-color: white;
     overflow-y: auto;
-    height: 65%;
+    flex: 1;
+    min-height: 0;
 }
 
 .noQuestionsCreatedContainer {
@@ -126,6 +141,8 @@
     flex-direction: row;
     align-items: center;
     gap: 10px;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .generateFrom {
@@ -133,21 +150,38 @@
     font-family: Georgia, 'Times New Roman', Times, serif;
     color: #666666;
     margin: 0;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .source {
-    display: flex;
+    display: inline-flex;
     flex-direction: row;
     align-items: center;
     gap: 6px;
     background-color: #EAF2FB;
     border-radius: 12px;
-    padding: 1px 6px;
+    padding: 4px 10px;
     font-size: 14px;
     font-weight: bold;
     font-family: Georgia, 'Times New Roman', Times, serif;
     color: #1F5FA8;
     margin: 0;
+    min-width: 0;
+    max-width: 100%;
+    cursor: default;
+}
+
+.source svg {
+    flex-shrink: 0;
+}
+
+.source p {
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
 }
 
 .attemptRow {
@@ -213,7 +247,9 @@
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    padding: 0px 30px;
+    padding: 14px 30px;
+    border-top: #F7F5F0 2px solid;
+    flex-shrink: 0;
 }
 
 .deleteQuiz {

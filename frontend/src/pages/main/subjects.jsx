@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { BookOpen, Upload, File, CircleHelp } from 'lucide-react';
 import SummaryPopup from '../../components/summaryPopup.jsx'
 import QuizInfoPopup from '../../components/quizInfoPopup.jsx'
@@ -52,6 +52,8 @@ function Subjects() {
     const [quizActive, setQuizActive] = useState(false);
     const [manageSubjectsPopupStatus, setManageSubjectsPopupStatus] = useState(false);
     const [addSubjectPopupStatus, setAddSubjectPopupStatus] = useState(false);
+    const [isUploading, setIsUploading] = useState(false);
+    const fileInputReference = useRef(null);
 
 
     const sortedSubjects = [...subjects].sort((firstSubject, secondSubject) => {
@@ -66,9 +68,66 @@ function Subjects() {
         return 1;
     });
     const handleAddNewSubject = (newSubject) => {
-        setSubjects((prev) => [...prev, newSubject]);
+        setSubjects((previousSubjects) => [...previousSubjects, newSubject]);
+        setCache((previousCache) => ({
+            ...previousCache,
+            [newSubject.id]: {
+                summaries: [],
+                quizzes: [],
+                quizAttempts: [],
+                quizQuestions: []
+            }
+        }));
         if (!subject) {
             setSubject(newSubject);
+        }
+    };
+
+    const handleFileUpload = async (event) => {
+        const file = event.target.files[0];
+        if (!file) {
+            return;
+        }
+
+        setIsUploading(true);
+
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('subject_id', subject.id);
+
+            const token = localStorage.getItem('access_token');
+            const response = await fetch('http://127.0.0.1:8000/api/documents/summarize', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                },
+                body: formData
+            });
+
+            const data = await response.json();
+
+            setCache((previousCache) => {
+                const currentSubjectData = previousCache[subject.id];
+
+                return {
+                    ...previousCache,
+                    [subject.id]: {
+                        ...currentSubjectData,
+                        summaries: [data.summary, ...currentSubjectData.summaries],
+                        quizzes: [data.quiz, ...currentSubjectData.quizzes],
+                        quizQuestions: [...currentSubjectData.quizQuestions, ...data.quiz_questions]
+                    }
+                };
+            });
+
+        } catch (error) {
+            console.error('Failed to summarize document:', error);
+        } finally {
+            setIsUploading(false);
+            if (event.target) {
+                event.target.value = '';
+            }
         }
     };
 
@@ -320,10 +379,25 @@ function Subjects() {
                             <span className='summaryQuizDate'>{formatDate(sum.created_at)}</span>
                         </button>
                         ))}
-                        <button className='uploadDocument'>
+                        <button 
+                            className='uploadDocument'
+                            onClick={() => {
+                                if (fileInputReference.current) {
+                                    fileInputReference.current.click();
+                                }
+                            }}
+                            disabled={isUploading}
+                        >
                             <Upload size={24} />
-                            <span>Upload Document</span>
+                            <span>{isUploading ? 'Summarizing...' : 'Upload Document'}</span>
                         </button>
+                        <input
+                            type='file'
+                            ref={fileInputReference}
+                            onChange={handleFileUpload}
+                            accept='application/pdf'
+                            style={{ display: 'none' }}
+                        />
                     </div>
                    ):(
                     <div className='cardGrid'>

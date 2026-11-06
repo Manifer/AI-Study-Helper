@@ -13,10 +13,15 @@
 
 .quizPopupCard {
     width: 65%;
-    height: 85vh;  
+    height: 85vh;
+    max-height: 85vh;
     background-color: #FFFFFF;
     border-radius: 20px;
     font-family: Georgia, 'Times New Roman', Times, serif;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-sizing: border-box;
 }
 
 .questionsBarTrack {
@@ -37,11 +42,12 @@
 .quizHeader {
     display: flex;
     flex-direction: column;
-    gap: 20px;
-    padding-top: 40px;
-    padding-bottom: 20px;
-    padding-left: 20px;
-    padding-right: 20px;
+    gap: 16px;
+    padding-top: 24px;
+    padding-bottom: 12px;
+    padding-left: 24px;
+    padding-right: 24px;
+    flex-shrink: 0;
 }
 
 .quizHeaderTextContainer {
@@ -49,13 +55,17 @@
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
+    gap: 16px;
+    min-width: 0;
 }
 
 .quizHeaderTextBut {
     display: flex;
     flex-direction: row;
-    gap: 5px;
+    gap: 8px;
     align-items: center;
+    min-width: 0;
+    flex: 1;
 }
 
 .backButton {
@@ -63,6 +73,7 @@
     background-color: transparent;
     color: #555555;
     cursor: pointer;
+    flex-shrink: 0;
 }
 
 .backButton:hover {
@@ -72,10 +83,14 @@
 }
 
 .quizTitle {
-    font-size: 28px;
+    font-size: 26px;
     font-weight: bold;
     font-family: Georgia, 'Times New Roman', Times, serif;
     margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
 }
 
 .quizCounter {
@@ -83,19 +98,43 @@
     font-family: Georgia, 'Times New Roman', Times, serif;
     color: #555555;
     margin: 0;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .quizBody {
     display: flex;
     flex-direction: column;
     gap: 20px;
-    padding: 20px;
+    padding: 20px 24px;
     background-color: #F4F1EA;
     border: 2px solid #D5CEBE;
     border-radius: 16px;
-    margin-top: 10px;
-    margin-left: 20px;
-    margin-right: 20px;
+    margin-top: 6px;
+    margin-left: 24px;
+    margin-right: 24px;
+    margin-bottom: 12px;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    box-sizing: border-box;
+}
+
+.quizBody::-webkit-scrollbar {
+    width: 6px;
+}
+
+.quizBody::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.quizBody::-webkit-scrollbar-thumb {
+    background-color: #D5CEBE;
+    border-radius: 10px;
+}
+
+.quizBody::-webkit-scrollbar-thumb:hover {
+    background-color: #B9B4A8;
 }
 
 .questionText {
@@ -111,6 +150,9 @@
     font-size: 17px;
     font-family: Georgia, 'Times New Roman', Times, serif;
     margin: 0;
+    text-align: left;
+    line-height: 1.4;
+    flex: 1;
 }
 
 .optionTextSelected {
@@ -118,8 +160,11 @@
     font-weight: bold;
     font-family: Georgia, 'Times New Roman', Times, serif;
     color: #1F5FA8;
-    background-color: #E8F1FB;  
+    background-color: transparent;  
     margin: 0;  
+    text-align: left;
+    line-height: 1.4;
+    flex: 1;
 }
 
 .quizOptions {
@@ -137,6 +182,10 @@
     border-radius: 16px;
     padding: 15px 25px;
     cursor: pointer;
+    text-align: left;
+    width: 100%;
+    box-sizing: border-box;
+    background-color: transparent;
 }
 
 .quizOptionSelected {
@@ -148,10 +197,28 @@
     border-radius: 16px;
     padding: 15px 25px;
     background-color: #E8F1FB;
+    cursor: pointer;
+    text-align: left;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.quizOptionRadio {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
 }
 
 .circleDot {
     color: #1F5FA8;
+}
+
+.quizFooter {
+    flex-shrink: 0;
+    padding-bottom: 18px;
+    padding-left: 24px;
+    padding-right: 24px;
 }
 
 .quizButtonRow {
@@ -159,9 +226,7 @@
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    margin-left: 20px;
-    margin-right: 20px;
-    margin-top: 15px;
+    margin: 0;
 }
 
 .nextSubmitButton {

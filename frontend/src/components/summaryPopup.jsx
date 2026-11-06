@@ -11,7 +11,7 @@ function SummaryPopup({title, subject, date, overview, glossary, keyConcepts, on
                 <div className='summaryHeader'>
                     <div className='headerRow'>
                         <div className='titleIcon'>
-                            <p className='summaryTitle'>{title}</p>
+                            <p className='summaryTitle' title={title}>{title}</p>
                             <button className='headerButtonPen'>
                                 <PencilLine size={20}/>
                             </button>

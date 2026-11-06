@@ -1,11 +1,14 @@
 import os
+import io
 from pathlib import Path
-from fastapi import FastAPI, Depends, Header, HTTPException, status
+from fastapi import FastAPI, Depends, Header, HTTPException, status, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr
 from supabase import create_client, Client
 from typing import List, Dict
 from dotenv import load_dotenv
+from PyPDF2 import PdfReader
+from google import genai
 
 # ==============================================================================
 # 1. SETUP & CONFIGURATION
@@ -574,11 +577,111 @@ def add_subject(body: AddSubject):
         raise HTTPException(status_code=400, detail=str(e))    
 
 # ==============================================================================
-# 6. SUMMARY POPUP / MODAL
-#    Used in: Summary popup / details modal
+# 6. SUMMARY 
 # ==============================================================================
 
-# (Add your summary popup endpoints here)
+class QuizQuestionOutput(BaseModel):
+    question_number: int
+    prompt: str
+    options: List[str]
+    correct_answer: str
+    explanation: str
+
+class GlossaryItem(BaseModel):
+    term: str
+    definition: str
+
+class DocumentAIOutput(BaseModel):
+    title: str
+    overview: str
+    key_concepts: List[str]
+    glossary: List[GlossaryItem]
+    quiz_title: str
+    questions: List[QuizQuestionOutput]
+
+@app.post("/api/documents/summarize", tags=["Summaries"])
+async def summarize_document(
+    file: UploadFile = File(...),
+    subject_id: str = Form(...),
+    current_user = Depends(get_current_user)
+):
+    if not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Only PDF files are supported")
+
+    pdf_bytes = await file.read()
+    reader = PdfReader(io.BytesIO(pdf_bytes))
+    extracted_text = ""
+    for page in reader.pages:
+        page_text = page.extract_text()
+        if page_text:
+            extracted_text += page_text + "\n"
+
+    if not extracted_text.strip():
+        raise HTTPException(status_code=400, detail="Could not extract text from the PDF. The document might be empty or scanned images.")
+
+    gemini_api_key = os.getenv("GEMINI_API_KEY")
+    if not gemini_api_key:
+        raise HTTPException(status_code=500, detail="GEMINI_API_KEY is not configured in backend/.env")
+
+    client = genai.Client(api_key=gemini_api_key)
+    response = client.models.generate_content(
+        model="gemini-3.5-flash",
+        contents=f"Analyze this study material and produce a comprehensive study summary with a concise title (maximum 6-8 words) and a 5-question mastery quiz:\n\n{extracted_text}",
+        config={
+            "response_mime_type": "application/json",
+            "response_schema": DocumentAIOutput,
+        },
+    )
+
+    ai_data = DocumentAIOutput.model_validate_json(response.text)
+
+    glossary_items = []
+    for item in ai_data.glossary:
+        glossary_items.append({
+            "term": item.term,
+            "definition": item.definition
+        })
+
+    summary_payload = {
+        "subject_id": subject_id,
+        "title": ai_data.title,
+        "overview": ai_data.overview,
+        "key_concepts": ai_data.key_concepts,
+        "glossary": glossary_items
+    }
+    summary_response = supabase.table("summaries").insert(summary_payload).execute()
+    if not summary_response.data:
+        raise HTTPException(status_code=500, detail="Failed to insert summary into database")
+    new_summary = summary_response.data[0]
+
+    quiz_payload = {
+        "summary_id": new_summary["id"],
+        "title": ai_data.quiz_title
+    }
+    quiz_response = supabase.table("quizzes").insert(quiz_payload).execute()
+    if not quiz_response.data:
+        raise HTTPException(status_code=500, detail="Failed to insert quiz into database")
+    new_quiz = quiz_response.data[0]
+
+    questions_payload = []
+    for index, question_item in enumerate(ai_data.questions, start=1):
+        questions_payload.append({
+            "quiz_id": new_quiz["id"],
+            "question_number": index,
+            "prompt": question_item.prompt,
+            "options": question_item.options,
+            "correct_answer": question_item.correct_answer,
+            "explanation": question_item.explanation
+        })
+
+    questions_response = supabase.table("quiz_questions").insert(questions_payload).execute()
+    new_questions = questions_response.data or []
+
+    return {
+        "summary": new_summary,
+        "quiz": new_quiz,
+        "quiz_questions": new_questions
+    }
 
 
 # ==============================================================================

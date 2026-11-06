@@ -62,7 +62,7 @@ function QuizPopup({title, subject, quiz, onClose}) {
                             <button onClick={onClose} className='backButton'>
                                 <ArrowLeft size={25}/>
                             </button>
-                            <p className='quizTitle'>{title}</p>
+                            <p className='quizTitle' title={title}>{title}</p>
                         </div>
                         <p className='quizCounter'>Question {quesNo} of {quiz.length}</p>
                     </div>
@@ -86,7 +86,7 @@ function QuizPopup({title, subject, quiz, onClose}) {
                                 key={index} 
                                 className= {(isSelected === (index + 1))? 'quizOptionSelected' : 'quizOption'}
                                 onClick={() => selectAnswer(index + 1)}>
-                                    <div>
+                                    <div className='quizOptionRadio'>
                                         {(isSelected === (index + 1)) ? (
                                             <CircleDot size={20} className='circleDot'/>
                                         ): (
@@ -101,7 +101,7 @@ function QuizPopup({title, subject, quiz, onClose}) {
                     </div>
                 </div>
                 {/* footer */}
-                <div>
+                <div className='quizFooter'>
                     {(quesNo === 1)?(
                         <div className='quizButtonRow'>
                             <button 

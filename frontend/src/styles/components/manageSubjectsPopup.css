@@ -1,0 +1,170 @@
+.manageSubjectsBackdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: rgba(0, 0, 0, 0.45);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.manageSubjectsCard {
+    width: 90%;
+    max-width: 440px;
+    max-height: 85vh;
+    background-color: #FFFFFF;
+    border-radius: 18px;
+    padding: 24px 28px;
+    box-sizing: border-box;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.manageSubjectsCard form {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.manageSubjectsHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.manageSubjectsTitle {
+    font-family: inherit;
+    font-size: 22px;
+    font-weight: bold;
+    color: #111111;
+    margin: 0;
+}
+
+.manageSubjectsCloseButton {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: #666666;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    border-radius: 6px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.manageSubjectsCloseButton:hover {
+    background-color: #F4F1EA;
+    color: #111111;
+}
+
+.manageSubjectsSubtitle {
+    font-family: inherit;
+    font-size: 14px;
+    color: #666666;
+    margin: 0 0 18px 0;
+    line-height: 1.4;
+}
+
+.manageSubjectsList {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 320px;
+    overflow-y: auto;
+    padding-right: 4px;
+    margin-bottom: 20px;
+}
+
+.manageSubjectRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 14px;
+    background-color: #F9F7F3;
+    border: 1px solid #ECE7DD;
+    border-radius: 12px;
+}
+
+.manageSubjectName {
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    color: #222222;
+}
+
+.manageSubjectToggle {
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+}
+
+.manageSubjectToggleTrack {
+    width: 36px;
+    height: 20px;
+    border-radius: 10px;
+    background-color: #D5CEBE;
+    position: relative;
+    transition: background-color 0.2s ease;
+    display: inline-block;
+}
+
+.manageSubjectToggle.active .manageSubjectToggleTrack {
+    background-color: #1F5FA8;
+}
+
+.manageSubjectToggleThumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background-color: #FFFFFF;
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    transition: transform 0.2s ease;
+}
+
+.manageSubjectToggle.active .manageSubjectToggleThumb {
+    transform: translateX(16px);
+}
+
+.manageSubjectsFooter {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    padding-top: 8px;
+    margin-top: auto;
+}
+
+.manageSubjectsSubmitButton {
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    padding: 9px 22px;
+    border-radius: 10px;
+    border: 1px solid #111111;
+    background-color: #111111;
+    color: #FFFFFF;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.manageSubjectsSubmitButton:hover {
+    background-color: #333333;
+}
+
+.manageSubjectsSubmitButton:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

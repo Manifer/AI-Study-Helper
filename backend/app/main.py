@@ -542,6 +542,17 @@ def get_quiz_attempts(current_user = Depends(get_current_user)):
     )
     return {"quiz_attempts": response.data}
 
+class SubjectUpdateStatus(BaseModel):
+    subjects: List[Dict] = []
+
+@app.put("/api/subject_is_active", tags=["Subjects"])
+def subject_status_change(body: SubjectUpdateStatus):
+    try:
+        for subject in body.subjects:
+            supabase.table("subjects").update({"is_active_in_schedule": subject["is_active_in_schedule"]}).eq("id", subject["id"]).execute()
+        return {"message": "Subject statuses updated successfully"}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 # ==============================================================================
 # 6. SUMMARY POPUP / MODAL

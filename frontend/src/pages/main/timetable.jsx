@@ -131,7 +131,13 @@ function Timetable() {
         }, 400);
     };
 
-    const sortedTasks = [...tasks].sort((a, b) => {
+    const activeSubjects = subjects.filter((subject) => subject.is_active_in_schedule !== false);
+
+    const visibleTasks = tasks.filter((task) => {
+        return activeSubjects.some((subject) => subject.id === task.subject_id);
+    });
+
+    const sortedTasks = [...visibleTasks].sort((a, b) => {
         if (a.is_completed !== b.is_completed) {
             return a.is_completed ? 1 : -1;
         }
@@ -239,8 +245,8 @@ function Timetable() {
                             className="addTaskButton"
                             type="button"
                             onClick={() => {
-                                if (!subjects || subjects.length === 0) {
-                                    alert('Please add a subject to your semester before creating a task.');
+                                if (!activeSubjects || activeSubjects.length === 0) {
+                                    alert('Please activate or add a subject to your semester before creating a task.');
                                     return;
                                 }
                                 setAddTaskPopupStatus(true);
@@ -279,7 +285,7 @@ function Timetable() {
                                                             ...task,
                                                             subtasks: taskSubtasks
                                                         }}
-                                                        subjects={subjects}
+                                                        subjects={activeSubjects}
                                                         onUpdateTask={handleUpdateTask}
                                                     />
                                                     <button
@@ -335,7 +341,7 @@ function Timetable() {
                 <AddTaskPopup
                     onClose={() => setAddTaskPopupStatus(false)}
                     existingTasks={tasks}
-                    subjects={subjects}
+                    subjects={activeSubjects}
                     onAddTask={handleAddTask}
                 />
             )}

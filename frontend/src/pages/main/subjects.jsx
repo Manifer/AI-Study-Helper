@@ -3,6 +3,7 @@ import { BookOpen, Upload, File, CircleHelp } from 'lucide-react';
 import SummaryPopup from '../../components/summaryPopup.jsx'
 import QuizInfoPopup from '../../components/quizInfoPopup.jsx'
 import QuizPopup from '../../components/quizPopup.jsx'
+import ManageSubjectsPopup from '../../components/manageSubjectsPopup.jsx';
 import { formatDate } from '../../utils/formatDate';
 import '../../styles/pages/main/subjects.css'
 
@@ -48,6 +49,32 @@ function Subjects() {
     const quizzes = filterValue === "Oldest" ? [...rawQuizzes].reverse() : rawQuizzes;
 
     const [quizActive, setQuizActive] = useState(false);
+    const [manageSubjectsPopupStatus, setManageSubjectsPopupStatus] = useState(false);
+
+    const handleSaveSubjectStatuses = (updatedList) => {
+        const updatedSubjects = subjects.map((currentSubject) => {
+            const matchingSubject = updatedList.find((item) => item.id === currentSubject.id);
+            if (matchingSubject) {
+                return {
+                    ...currentSubject,
+                    is_active_in_schedule: matchingSubject.is_active_in_schedule
+                };
+            }
+            return currentSubject;
+        });
+
+        setSubjects(updatedSubjects);
+
+        if (subject) {
+            const matchingCurrentSubject = updatedList.find((item) => item.id === subject.id);
+            if (matchingCurrentSubject) {
+                setSubject({
+                    ...subject,
+                    is_active_in_schedule: matchingCurrentSubject.is_active_in_schedule
+                });
+            }
+        }
+    };
 
     const startQuiz = () => {
         setQuizInfoPopupStatus(false);
@@ -169,19 +196,43 @@ function Subjects() {
                 </div>
             )}
             <p className='subjectPageTitle'>Subjects</p>
-            <div className='subjectPills'>
-                {subjects.map((sub) => (
-                    <button
-                        className={subject?.id === sub.id ? 'subPillActive' : 'subjectPill'}
-                        key={sub.id} 
-                        onClick={() => setSubject(sub)}
-                        title={sub.name}
-                    >
-                        {sub.name}
+            <div className='subjectPillsRow'>
+                <div className='subjectPills'>
+                    {subjects.map((sub) => {
+                        const isSelected = subject?.id === sub.id;
+                        const isInactive = sub.is_active_in_schedule === false;
+
+                        let pillClass = 'subjectPill';
+                        if (isSelected) {
+                            pillClass = 'subPillActive';
+                        } else if (isInactive) {
+                            pillClass = 'subjectPillInactive';
+                        }
+
+                        return (
+                            <button
+                                className={pillClass}
+                                key={sub.id} 
+                                onClick={() => setSubject(sub)}
+                                title={isInactive ? `${sub.name} (Not in active timetable schedule)` : sub.name}
+                            >
+                                <span className='subjectPillName'>{sub.name}</span>
+                                {isInactive && (
+                                    <span className='pillOffBadge'>(Off)</span>
+                                )}
+                            </button>
+                        );
+                    })}
+                    <button className='addSubject'>
+                        + Add Subject
                     </button>
-                ))}
-                <button className='addSubject'>
-                    + Add Subject
+                </div>
+                <button
+                    type="button"
+                    className="manageSubjectsButton"
+                    onClick={() => setManageSubjectsPopupStatus(true)}
+                >
+                    Manage Subjects
                 </button>
             </div>
             <div className='subjectBanner'>
@@ -297,6 +348,14 @@ function Subjects() {
                    ) 
                 }
             </div>
+
+            {manageSubjectsPopupStatus && (
+                <ManageSubjectsPopup
+                    onClose={() => setManageSubjectsPopupStatus(false)}
+                    subjects={subjects}
+                    onSave={handleSaveSubjectStatuses}
+                />
+            )}
         </div>
     )
 }

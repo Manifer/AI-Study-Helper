@@ -12,10 +12,40 @@
     margin: 0;
 }
 
+.subjectPillsRow {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    box-sizing: border-box;
+    gap: 16px;
+}
+
 .subjectPills {
     display: flex;
     flex-direction: row;
+    align-items: center;
     gap: 12px;
+}
+
+.manageSubjectsButton {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 15px;
+    background-color: #FFFFFF;
+    color: #333333;
+    border: 1.5px solid #D5CEBE;
+    border-radius: 10px;
+    padding: 9px 18px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+    white-space: nowrap;
+    margin-left: auto;
+}
+
+.manageSubjectsButton:hover {
+    background-color: #F4F1EA;
+    border-color: #B9B4A8;
 }
 
 .subjectPill {
@@ -24,19 +54,45 @@
     border-radius: 30px;
     background-color: #F3F1EC;
     color: #333333;
-    padding: 10px 14px;
-    width: 120px;
+    padding: 0 12px;
+    width: 127px;
     height: 42px;
     box-sizing: border-box;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    text-align: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .subjectPill:hover {
     background-color: #E9E6DF;
     color: #111111;
+}
+
+.subjectPillInactive {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 16px;
+    border-radius: 30px;
+    background-color: #F8F7F4;
+    color: #777777;
+    border: 1.5px dashed #D5CEBE;
+    padding: 0 12px;
+    width: 127px;
+    height: 42px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.subjectPillInactive:hover {
+    background-color: #EFECE6;
+    color: #444444;
+    border-color: #B9B4A8;
 }
 
 .subPillActive {
@@ -46,14 +102,32 @@
     font-weight: bold;
     background-color: #1F5FA8;
     color: #FFFFFF;
-    padding: 10px 14px;
-    width: 120px;
+    padding: 0 12px;
+    width: 127px;
     height: 42px;
     box-sizing: border-box;
-    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    cursor: pointer;
+}
+
+.subjectPillName {
     overflow: hidden;
     text-overflow: ellipsis;
-    text-align: center;
+    white-space: nowrap;
+    min-width: 0;
+    flex: 0 1 auto;
+}
+
+.pillOffBadge {
+    font-size: 13px;
+    font-style: italic;
+    opacity: 0.85;
+    margin-left: 3px;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .addSubject {
@@ -62,14 +136,16 @@
     border: 2px solid #B9B4A8;
     border-radius: 30px;
     color: #555555;
-    padding: 10px 8px;
-    width: 120px;
+    padding: 0 12px;
+    width: 127px;
     height: 42px;
     box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    text-align: center;
+    cursor: pointer;
+    background-color: transparent;
 }
 
 .addSubject:hover {

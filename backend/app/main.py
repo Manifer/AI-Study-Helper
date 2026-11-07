@@ -1,5 +1,7 @@
 import os
 import io
+import math
+from datetime import datetime, timezone
 from pathlib import Path
 from fastapi import FastAPI, Depends, Header, HTTPException, status, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
@@ -795,6 +797,207 @@ Study Material:
         "quiz": new_quiz,
         "quiz_questions": new_questions
     }
+
+def parse_iso_datetime(date_string: str) -> datetime:
+    cleaned_string = date_string.replace("Z", "+00:00")
+    if "+" in cleaned_string:
+        date_part_full, timezone_part = cleaned_string.split("+", 1)
+        timezone_suffix = "+" + timezone_part
+    elif "-" in cleaned_string[10:]:
+        split_index = cleaned_string.rfind("-")
+        date_part_full = cleaned_string[:split_index]
+        timezone_suffix = cleaned_string[split_index:]
+    else:
+        date_part_full = cleaned_string
+        timezone_suffix = "+00:00"
+
+    if "." in date_part_full:
+        date_base, microsecond_part = date_part_full.split(".", 1)
+        normalized_microseconds = (microsecond_part + "000000")[:6]
+        date_part_full = date_base + "." + normalized_microseconds
+
+    return datetime.fromisoformat(date_part_full + timezone_suffix)
+
+def calculate_subject_mastery(quizzes: list, attempts: list) -> dict:
+    if not quizzes:
+        return {
+            "mastery_score": 0,
+            "effort_score": 0.0,
+            "performance_score": 0.0,
+            "decay_multiplier": 1.0
+        }
+
+    attempts_by_quiz = {}
+    for quiz in quizzes:
+        attempts_by_quiz[quiz["id"]] = []
+
+    latest_attempt_time = None
+    for attempt in attempts:
+        quiz_id = attempt.get("quiz_id")
+        if quiz_id in attempts_by_quiz:
+            attempts_by_quiz[quiz_id].append(attempt)
+
+        completed_at_str = attempt.get("completed_at") or attempt.get("created_at")
+        if completed_at_str:
+            attempt_time = parse_iso_datetime(completed_at_str)
+            if latest_attempt_time is None or attempt_time > latest_attempt_time:
+                latest_attempt_time = attempt_time
+
+    effort_weights = []
+    ewma_performances = []
+
+    k_scale = 5.0
+    alpha = 0.4
+
+    for quiz in quizzes:
+        quiz_id = quiz["id"]
+        quiz_attempts_list = attempts_by_quiz[quiz_id]
+
+        quiz_attempts_list.sort(key=lambda a: a.get("completed_at") or a.get("created_at") or "")
+
+        attempt_count = len(quiz_attempts_list)
+
+        w_j = 1.0 - math.exp(-attempt_count / k_scale)
+        effort_weights.append(w_j)
+
+        if attempt_count == 0:
+            p_j = 0.0
+        else:
+            p_current = None
+            for item in quiz_attempts_list:
+                total_q = item.get("total_questions", 0)
+                correct_a = item.get("correct_answers", 0)
+                if total_q > 0:
+                    normalized_score = correct_a / total_q
+                else:
+                    normalized_score = (item.get("score", 0.0)) / 100.0
+
+                if p_current is None:
+                    p_current = normalized_score
+                else:
+                    p_current = (alpha * normalized_score) + ((1.0 - alpha) * p_current)
+
+            p_j = p_current
+
+        ewma_performances.append(p_j)
+
+    total_quizzes = len(quizzes)
+    total_effort_weight = 0.0
+    for weight in effort_weights:
+        total_effort_weight += weight
+    effort_subject = total_effort_weight / total_quizzes
+
+    if total_effort_weight > 0.0:
+        weighted_perf_sum = 0.0
+        for index in range(total_quizzes):
+            weighted_perf_sum += effort_weights[index] * ewma_performances[index]
+        performance_subject = weighted_perf_sum / total_effort_weight
+    else:
+        performance_subject = 0.0
+
+    raw_mastery = 100.0 * ((0.3 * effort_subject) + (0.7 * performance_subject))
+
+    decay_multiplier = 1.0
+    if latest_attempt_time is not None:
+        current_time = datetime.now(timezone.utc)
+        elapsed_seconds = (current_time - latest_attempt_time).total_seconds()
+        elapsed_days = max(0.0, elapsed_seconds / 86400.0)
+
+        grace_period_days = 7.0
+        decay_rate = 0.05
+
+        if elapsed_days > grace_period_days:
+            decay_days = elapsed_days - grace_period_days
+            decay_multiplier = math.exp(-decay_rate * decay_days)
+
+    final_mastery = raw_mastery * decay_multiplier
+    clamped_score = max(0, min(100, round(final_mastery)))
+
+    return {
+        "mastery_score": clamped_score,
+        "effort_score": round(effort_subject * 100, 1),
+        "performance_score": round(performance_subject * 100, 1),
+        "decay_multiplier": round(decay_multiplier, 3)
+    }
+
+class QuizAttemptSubmission(BaseModel):
+    quiz_id: str
+    subject_id: Optional[str] = None
+    total_questions: int
+    correct_answers: int
+    score: float
+
+@app.post("/api/quiz_attempts", tags=["Quizzes"])
+def submit_quiz_attempt(body: QuizAttemptSubmission, current_user = Depends(get_current_user)):
+    attempt_payload = {
+        "quiz_id": body.quiz_id,
+        "score": body.score,
+        "total_questions": body.total_questions,
+        "correct_answers": body.correct_answers
+    }
+    attempt_response = supabase.table("quiz_attempts").insert(attempt_payload).execute()
+    if not attempt_response.data:
+        raise HTTPException(status_code=500, detail="Failed to save quiz attempt")
+    new_attempt = attempt_response.data[0]
+
+    subject_id = body.subject_id
+    if not subject_id:
+        quiz_query = supabase.table("quizzes").select("id, summary_id").eq("id", body.quiz_id).execute()
+        if not quiz_query.data:
+            raise HTTPException(status_code=404, detail="Quiz not found")
+        summary_id = quiz_query.data[0]["summary_id"]
+
+        summary_query = supabase.table("summaries").select("subject_id").eq("id", summary_id).execute()
+        if not summary_query.data:
+            raise HTTPException(status_code=404, detail="Summary not found")
+        subject_id = summary_query.data[0]["subject_id"]
+
+    all_summaries_query = supabase.table("summaries").select("id").eq("subject_id", subject_id).execute()
+    summary_ids = []
+    if all_summaries_query.data:
+        for item in all_summaries_query.data:
+            summary_ids.append(item["id"])
+
+    all_quizzes_query = supabase.table("quizzes").select("*").in_("summary_id", summary_ids).execute()
+    all_quizzes = all_quizzes_query.data or []
+
+    quiz_ids = []
+    for quiz_record in all_quizzes:
+        quiz_ids.append(quiz_record["id"])
+
+    all_attempts = []
+    if quiz_ids:
+        all_attempts_query = supabase.table("quiz_attempts").select("*").in_("quiz_id", quiz_ids).execute()
+        all_attempts = all_attempts_query.data or []
+
+    mastery_result = calculate_subject_mastery(all_quizzes, all_attempts)
+
+    existing_mastery_query = supabase.table("subject_mastery").select("id").eq("subject_id", subject_id).execute()
+    if existing_mastery_query.data:
+        existing_id = existing_mastery_query.data[0]["id"]
+        supabase.table("subject_mastery").update({
+            "mastery_score": mastery_result["mastery_score"],
+            "last_updated": datetime.now(timezone.utc).isoformat()
+        }).eq("id", existing_id).execute()
+    else:
+        supabase.table("subject_mastery").insert({
+            "subject_id": subject_id,
+            "mastery_score": mastery_result["mastery_score"],
+            "last_updated": datetime.now(timezone.utc).isoformat()
+        }).execute()
+
+    return {
+        "attempt": new_attempt,
+        "mastery": mastery_result
+    }
+
+@app.get("/api/subject_mastery", tags=["Quizzes"])
+def get_subject_mastery(subject_id: Optional[str] = None, current_user = Depends(get_current_user)):
+    query = supabase.table("subject_mastery").select("*")
+    if subject_id:
+        query = query.eq("subject_id", subject_id)
+    response = query.execute()
+    return {"subject_mastery": response.data or []}
 
 # ==============================================================================
 # 7. QUIZ DETAIL & QUESTIONS

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import '../styles/components/quizPopup.css'
 import { ArrowLeft, ArrowRight, ArrowUp, Circle, CircleDot, } from 'lucide-react';
 
-function QuizPopup({title, subject, quiz, onClose}) {
+function QuizPopup({title, subject, subjectId, quiz, onClose, onSubmit, isSubmitting}) {
 
     const [quesNo, setQuesNo] = useState(1)
     const [isSelected, setIsSelected] = useState(0)
@@ -42,6 +42,38 @@ function QuizPopup({title, subject, quiz, onClose}) {
             setIsSelected(0)
         }
     }
+
+    const handleSubmitQuiz = () => {
+        let correctCount = 0;
+        const totalCount = quiz.length;
+
+        for (let index = 0; index < quiz.length; index += 1) {
+            const questionItem = quiz[index];
+            const chosenOptionNumber = selectedAnswers[index + 1];
+            if (chosenOptionNumber) {
+                const chosenOptionText = questionItem.options[chosenOptionNumber - 1];
+                if (chosenOptionText === questionItem.correct_answer) {
+                    correctCount += 1;
+                }
+            }
+        }
+
+        const calculatedScore = totalCount > 0 
+            ? Math.round((correctCount / totalCount) * 100) 
+            : 0;
+
+        const attemptPayload = {
+            quiz_id: quiz[0]?.quiz_id,
+            subject_id: subjectId,
+            total_questions: totalCount,
+            correct_answers: correctCount,
+            score: calculatedScore
+        };
+
+        if (onSubmit) {
+            onSubmit(attemptPayload);
+        }
+    };
 
     const handleSelectOption = (optionNumber) => {
         setSelectedAnswers(prev => ({
@@ -136,9 +168,13 @@ function QuizPopup({title, subject, quiz, onClose}) {
                                     <ArrowLeft size={16}/>
                                     <p>Prev</p>
                                 </button>
-                                <button className='nextSubmitButton'>
+                                <button 
+                                    className='nextSubmitButton' 
+                                    onClick={handleSubmitQuiz}
+                                    disabled={isSubmitting}
+                                >
                                     <ArrowUp size={16}/>
-                                    <p>Submit</p>
+                                    <p>{isSubmitting ? 'Submitting...' : 'Submit'}</p>
                                 </button>
                             </div>
                         )}

@@ -54,9 +54,7 @@ function Subjects() {
     const [activeTab, setActiveTab] = useState("summaries");
 
     const [filterValue, setFilterValue] = useState("Newest");
-    const [quizScores, setQuizScores] = useState([67]);
-
-    const quizScorePercentage = calculateAverageQuizScore(quizScores);
+    const currentMasteryScore = cache[subject?.id]?.masteryScore ?? 0;
 
     const rawSummaries = cache[subject?.id]?.summaries || [];
     const rawQuizzes = cache[subject?.id]?.quizzes || [];
@@ -74,9 +72,9 @@ function Subjects() {
 
     const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false);
 
-    const sortedSubjects = [...subjects].sort((firstSubject, secondSubject) => {
-        const isFirstActive = firstSubject.is_active_in_schedule !== false;
-        const isSecondActive = secondSubject.is_active_in_schedule !== false;
+    const sortedSubjects = [...subjects].filter(Boolean).sort((firstSubject, secondSubject) => {
+        const isFirstActive = firstSubject?.is_active_in_schedule !== false;
+        const isSecondActive = secondSubject?.is_active_in_schedule !== false;
         if (isFirstActive === isSecondActive) {
             return 0;
         }
@@ -93,7 +91,8 @@ function Subjects() {
                 summaries: [],
                 quizzes: [],
                 quizAttempts: [],
-                quizQuestions: []
+                quizQuestions: [],
+                masteryScore: 0
             }
         }));
         if (!subject) {
@@ -198,84 +197,167 @@ function Subjects() {
 
     useEffect(() => {
         async function loadData() {
+            try {
+                const token = await getAuthToken();
+                if (!token) {
+                    navigate('/login');
+                    return;
+                }
+
+                const subRes = await fetch(`http://127.0.0.1:8000/api/subjects?semester_id=${localStorage.getItem('activeSemesterId')}`, {
+                    method: "GET",
+                    headers: { 
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${token}`
+                    }
+                });
+                if (!subRes.ok) {
+                    if (subRes.status === 401) {
+                        navigate('/login');
+                    }
+                    return;
+                }
+
+                const subData = await subRes.json();
+                const list = subData.subjects || [];
+                setSubjects(list);
+
+                if (list.length === 0) return;
+                setSubject(list[0]);
+
+                const [attemptsRes, questionsRes, masteryRes] = await Promise.all([
+                    fetch(`http://127.0.0.1:8000/api/quiz_attempts`, {
+                        headers: { 
+                            "Content-Type": "application/json",
+                            "Authorization": `Bearer ${token}`
+                        }
+                    }),
+                    fetch(`http://127.0.0.1:8000/api/quiz_questions`, {
+                        headers: { 
+                            "Content-Type": "application/json",
+                            "Authorization": `Bearer ${token}`
+                        }
+                    }),
+                    fetch(`http://127.0.0.1:8000/api/subject_mastery`, {
+                        headers: { 
+                            "Content-Type": "application/json",
+                            "Authorization": `Bearer ${token}`
+                        }
+                    })
+                ]);
+
+                if (!attemptsRes.ok || !questionsRes.ok || !masteryRes.ok) {
+                    if (attemptsRes.status === 401 || questionsRes.status === 401 || masteryRes.status === 401) {
+                        navigate('/login');
+                        return;
+                    }
+                }
+
+                const attemptsData = attemptsRes.ok ? await attemptsRes.json() : {};
+                const questionsData = questionsRes.ok ? await questionsRes.json() : {};
+                const masteryData = masteryRes.ok ? await masteryRes.json() : {};
+                const allAttempts = attemptsData.quiz_attempts || [];
+                const allQuestions = questionsData.quiz_questions || [];
+                const allMasteries = masteryData.subject_mastery || [];
+                
+                const cacheEntries = await Promise.all(list.map(async (sub) => {
+                    const [sumRes, quizRes] = await Promise.all([
+                        fetch(`http://127.0.0.1:8000/api/summaries?subject_id=${sub.id}`, {
+                            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` }
+                        }),
+                        fetch(`http://127.0.0.1:8000/api/quizzes?subject_id=${sub.id}`, {
+                            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` }
+                        })
+                    ]);
+                    const sumData = sumRes.ok ? await sumRes.json() : {};
+                    const quizData = quizRes.ok ? await quizRes.json() : {};
+                    const quizzes = quizData.quizzes || [];
+                    const quizIds = new Set(quizzes.filter(Boolean).map(q => q.id));
+
+                    const subjectMasteryRecord = allMasteries.find((item) => item.subject_id === sub.id);
+                    const initialMasteryScore = subjectMasteryRecord ? Math.round(subjectMasteryRecord.mastery_score) : 0;
+
+                    return {
+                        id: sub.id,
+                        data: {
+                            summaries: sumData.summaries || [],
+                            quizzes: quizzes.filter(Boolean),
+                            quizAttempts: allAttempts.filter(a => a && quizIds.has(a.quiz_id)),
+                            quizQuestions: allQuestions.filter(q => q && quizIds.has(q.quiz_id)),
+                            masteryScore: initialMasteryScore
+                        }
+                    };
+                }));
+
+                const initialCache = {};
+                cacheEntries.forEach(entry => {
+                    initialCache[entry.id] = entry.data;
+                });
+                setCache(initialCache);
+            } catch (error) {
+                console.error("Failed to load subject data:", error);
+            }
+        }
+
+        loadData();
+    }, []);
+
+    const [isSubmittingQuiz, setIsSubmittingQuiz] = useState(false);
+
+    const handleQuizSubmit = async (attemptPayload) => {
+        setIsSubmittingQuiz(true);
+        try {
             const token = await getAuthToken();
             if (!token) {
                 navigate('/login');
                 return;
             }
 
-            const subRes = await fetch(`http://127.0.0.1:8000/api/subjects?semester_id=${localStorage.getItem('activeSemesterId')}`, {
-                method: "GET",
-                headers: { 
-                    "Content-Type": "application/json",
-                    "Authorization": `Bearer ${token}`
-                }
+            const response = await fetch('http://127.0.0.1:8000/api/quiz_attempts', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(attemptPayload)
             });
-            if (subRes.status === 401) {
-                navigate('/login');
-                return;
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                if (response.status === 401) {
+                    navigate('/login');
+                    return;
+                }
+                throw new Error(data.detail || 'Failed to submit quiz attempt');
             }
 
-            const subData = await subRes.json();
-            const list = subData.subjects || [];
-            setSubjects(list);
+            const newAttempt = data.attempt;
+            const newMastery = data.mastery;
+            const updatedScore = newMastery ? newMastery.mastery_score : 0;
 
-            if (list.length === 0) return;
-            setSubject(list[0]);
-
-            const [attemptsRes, questionsRes] = await Promise.all([
-                fetch(`http://127.0.0.1:8000/api/quiz_attempts`, {
-                    headers: { 
-                        "Content-Type": "application/json",
-                        "Authorization": `Bearer ${token}`
-                    }
-                }),
-                fetch(`http://127.0.0.1:8000/api/quiz_questions`, {
-                    headers: { 
-                        "Content-Type": "application/json",
-                        "Authorization": `Bearer ${token}`
-                    }
-                })
-            ]);
-            const attemptsData = await attemptsRes.json();
-            const questionsData = await questionsRes.json();
-            const allAttempts = attemptsData.quiz_attempts || [];
-            const allQuestions = questionsData.quiz_questions || [];
-            
-            const cacheEntries = await Promise.all(list.map(async (sub) => {
-                const [sumRes, quizRes] = await Promise.all([
-                    fetch(`http://127.0.0.1:8000/api/summaries?subject_id=${sub.id}`, {
-                        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` }
-                    }),
-                    fetch(`http://127.0.0.1:8000/api/quizzes?subject_id=${sub.id}`, {
-                        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` }
-                    })
-                ]);
-                const sumData = await sumRes.json();
-                const quizData = await quizRes.json();
-                const quizzes = quizData.quizzes || [];
-                const quizIds = new Set(quizzes.map(q => q.id));
-
+            setCache((previousCache) => {
+                const currentSubjectData = previousCache[subject.id];
                 return {
-                    id: sub.id,
-                    data: {
-                        summaries: sumData.summaries || [],
-                        quizzes: quizzes,
-                        quizAttempts: allAttempts.filter(a => quizIds.has(a.quiz_id)),
-                        quizQuestions: allQuestions.filter(q => quizIds.has(q.quiz_id))
+                    ...previousCache,
+                    [subject.id]: {
+                        ...currentSubjectData,
+                        quizAttempts: [newAttempt, ...currentSubjectData.quizAttempts],
+                        masteryScore: updatedScore
                     }
                 };
-            }));
-
-            const initialCache = {};
-            cacheEntries.forEach(entry => {
-                initialCache[entry.id] = entry.data;
             });
-            setCache(initialCache);
-        }
 
-        loadData();
-    }, []);
+            setSelectedQuizAttempt((previousAttempts) => [newAttempt, ...(previousAttempts || [])]);
+            setQuizActive(false);
+            setQuizInfoPopupStatus(true);
+
+        } catch (error) {
+            console.error('Failed to submit quiz attempt:', error);
+        } finally {
+            setIsSubmittingQuiz(false);
+        }
+    };
 
     const handleGenerateQuiz = async () => {
         if (!selectedSummary) {
@@ -363,12 +445,12 @@ function Subjects() {
 
     return(
         <div className='pageDisplay'>
-            {summaryPopupStatus && (
+            {summaryPopupStatus && selectedSummary && (
                 <div>
                     <SummaryPopup
                         id={selectedSummary.id}
                         title={selectedSummary.title}
-                        subject={subject.name}
+                        subject={subject?.name}
                         date={formatDate(selectedSummary.created_at)} 
                         overview={selectedSummary.overview}
                         glossary={selectedSummary.glossary}
@@ -384,9 +466,9 @@ function Subjects() {
                 <div>
                     <QuizInfoPopup
                         title={selectedQuiz.title}
-                        subject={subject.name}
+                        subject={subject?.name}
                         attempts={selectedQuizAttempt}
-                        questionsCount={quizQuestions.filter(q => q.quiz_id === selectedQuiz.id).length}
+                        questionsCount={quizQuestions.filter(q => q && q.quiz_id === selectedQuiz.id).length}
                         date={formatDate(selectedQuiz.created_at)}
                         summary={selectedQuizSummary?.title}
                         onClose={() => setQuizInfoPopupStatus(false)}
@@ -399,8 +481,11 @@ function Subjects() {
                     <QuizPopup
                         title={selectedQuiz.title}
                         subject={subject?.name}
-                        quiz={quizQuestions.filter(q => q.quiz_id === selectedQuiz.id)}
+                        subjectId={subject?.id}
+                        quiz={quizQuestions.filter(q => q && q.quiz_id === selectedQuiz.id)}
                         onClose={() => {setQuizActive(false), setQuizInfoPopupStatus(true)}}
+                        onSubmit={handleQuizSubmit}
+                        isSubmitting={isSubmittingQuiz}
                     />
                 </div>
             )}
@@ -463,12 +548,12 @@ function Subjects() {
                 <div className='bannerRight'>
                     <div className='averageQuizScoreSeparator'>
                         <p className='averageQuizScore'>Subject Mastery</p>
-                        <p className='averageQuizScore'>{quizScorePercentage}%</p>
+                        <p className='averageQuizScore'>{currentMasteryScore}%</p>
                     </div>
                     <div className='progressBarTrack'>
                         <div 
                             className='progressBarFill' 
-                            style={{ width: `${quizScorePercentage}%` }}
+                            style={{ width: `${currentMasteryScore}%` }}
                         />
                     </div>
                 </div>
@@ -531,14 +616,14 @@ function Subjects() {
                    ):(
                     <div className='cardGrid'>
                         {quizzes.filter(Boolean).map((quiz) => {
-                            const relatedSummary = summaries.find((s) => s.id === quiz.summary_id);
-                            const attempts = quizAttempts.filter((q) => q.quiz_id === quiz.id);
+                            const relatedSummary = summaries.filter(Boolean).find((s) => s.id === quiz.summary_id);
+                            const attempts = quizAttempts.filter((q) => q && q.quiz_id === quiz.id);
 
                             const highScore = attempts.length > 0 
                                 ? Math.max(...attempts.map(a => 
-                                    a.total_questions > 0 
+                                    a && a.total_questions > 0 
                                         ? Math.round((a.correct_answers / a.total_questions) * 100) 
-                                        : (a.score ?? 0)
+                                        : (a ? (a.score ?? 0) : 0)
                                 ))
                                 : null;
 

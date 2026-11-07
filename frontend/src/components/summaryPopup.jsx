@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import '../styles/components/summaryPopup.css'
 import { PencilLine, CircleX } from 'lucide-react';
 
-function SummaryPopup({title, subject, date, overview, glossary, keyConcepts, onClose}) {
+function SummaryPopup({id, title, subject, date, overview, glossary, keyConcepts, onClose, isGeneratingQuiz, handleGenerateQuiz}) {
+
     return(
         // backdrop
         <div className='modalBackdrop'>
@@ -53,7 +55,13 @@ function SummaryPopup({title, subject, date, overview, glossary, keyConcepts, on
                 </div>
                 {/* footer */}
                 <div className='summaryFooter'>
-                    <button className='generateQuiz'>+ Generate Quiz</button>
+                    <button 
+                        className='generateQuiz' 
+                        onClick={() => handleGenerateQuiz(id)}
+                        disabled={isGeneratingQuiz}
+                    >
+                        {isGeneratingQuiz ? 'Generating...' : '+ Generate Quiz'}
+                    </button>
                 </div>
             </div>
         </div>

@@ -5,7 +5,7 @@ from fastapi import FastAPI, Depends, Header, HTTPException, status, UploadFile,
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr
 from supabase import create_client, Client
-from typing import List, Dict
+from typing import List, Dict, Optional
 from dotenv import load_dotenv
 from PyPDF2 import PdfReader
 from google import genai
@@ -623,10 +623,25 @@ async def summarize_document(
     if not gemini_api_key:
         raise HTTPException(status_code=500, detail="GEMINI_API_KEY is not configured in backend/.env")
 
+    prompt_content = f"""Analyze this study material and produce a comprehensive study summary with a concise title (maximum 6-8 words) and a 5-question minimum mastery quiz. If more questions are required to thoroughly cover all the material, generate more than 5 questions.
+
+Summary Requirements:
+- Title: Concise and descriptive (maximum 6-8 words).
+- Overview: A thorough, clear overview summarizing core themes, concepts, and key principles.
+- Key Concepts: An array of fundamental concepts and main takeaways.
+- Glossary: Important technical terms paired with clear, comprehensive definitions.
+
+Quiz Requirements:
+- A minimum of 5 multiple-choice questions (or more if needed to cover the material).
+- Each question must include 4 distinct options, the correct answer, and an educational explanation explaining why that choice is correct.
+
+Study Material:
+{extracted_text}"""
+
     client = genai.Client(api_key=gemini_api_key)
     response = client.models.generate_content(
         model="gemini-3.5-flash",
-        contents=f"Analyze this study material and produce a comprehensive study summary with a concise title (maximum 6-8 words) and a 5-question mastery quiz:\n\n{extracted_text}",
+        contents=prompt_content,
         config={
             "response_mime_type": "application/json",
             "response_schema": DocumentAIOutput,
@@ -647,7 +662,8 @@ async def summarize_document(
         "title": ai_data.title,
         "overview": ai_data.overview,
         "key_concepts": ai_data.key_concepts,
-        "glossary": glossary_items
+        "glossary": glossary_items,
+        "extracted_text": extracted_text
     }
     summary_response = supabase.table("summaries").insert(summary_payload).execute()
     if not summary_response.data:
@@ -683,6 +699,102 @@ async def summarize_document(
         "quiz_questions": new_questions
     }
 
+
+class QuizAIOutput(BaseModel):
+    quiz_title: str
+    questions: List[QuizQuestionOutput]
+
+class QuizGenerationBody(BaseModel):
+    summary_id: str
+    extracted_text: Optional[str] = None
+    previous_questions: Optional[List[Dict]] = []
+
+@app.post("/api/generate_quiz", tags=["Generate"])
+def generate_quiz(body: QuizGenerationBody, current_user = Depends(get_current_user)):
+    gemini_api_key = os.getenv("GEMINI_API_KEY")
+    if not gemini_api_key:
+        raise HTTPException(status_code=500, detail="GEMINI_API_KEY is not configured in backend/.env")
+
+    text_content = body.extracted_text
+    if not text_content or not text_content.strip():
+        summary_query = supabase.table("summaries").select("extracted_text, overview").eq("id", body.summary_id).execute()
+        if not summary_query.data:
+            raise HTTPException(status_code=404, detail="Summary not found")
+
+        summary_record = summary_query.data[0]
+        text_content = summary_record.get("extracted_text")
+        if not text_content:
+            text_content = summary_record.get("overview", "")
+
+    if not text_content.strip():
+        raise HTTPException(status_code=400, detail="No source text or overview available to generate a quiz")
+
+    previous_questions_section = ""
+    if body.previous_questions:
+        prompts = []
+        for question_item in body.previous_questions:
+            if isinstance(question_item, dict):
+                prompt_text = question_item.get("prompt")
+                if prompt_text:
+                    prompts.append(prompt_text)
+            elif isinstance(question_item, str):
+                prompts.append(question_item)
+        if prompts:
+            bullet_points = "\n".join([f"- {p}" for p in prompts])
+            previous_questions_section = f"\n\nExisting Questions to Avoid Duplicating:\n{bullet_points}\nDo not duplicate these questions. Create fresh, high-quality questions covering other concepts, different angles, edge cases, or deeper applications."
+
+    prompt_content = f"""Analyze this study material and produce a comprehensive mastery quiz with a concise title (maximum 6-8 words).
+Generate a minimum of 5 questions. If more questions are required to thoroughly cover all the material, generate more than 5 questions.
+
+Quiz Requirements:
+- Title: Concise and descriptive (maximum 6-8 words).
+- Questions: A minimum of 5 multiple-choice questions testing conceptual understanding and application.
+- Format: Each question must include 4 distinct options (A, B, C, D), identify the correct answer, and provide a clear explanatory rationale.{previous_questions_section}
+
+Study Material:
+{text_content}"""
+
+    try:
+        client = genai.Client(api_key=gemini_api_key)
+        response = client.models.generate_content(
+            model="gemini-3.5-flash",
+            contents=prompt_content,
+            config={
+                "response_mime_type": "application/json",
+                "response_schema": QuizAIOutput,
+            },
+        )
+        ai_data = QuizAIOutput.model_validate_json(response.text)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"AI generation failed: {str(e)}")
+
+    quiz_payload = {
+        "summary_id": body.summary_id,
+        "title": ai_data.quiz_title
+    }
+    quiz_response = supabase.table("quizzes").insert(quiz_payload).execute()
+    if not quiz_response.data:
+        raise HTTPException(status_code=500, detail="Failed to insert quiz into database")
+    new_quiz = quiz_response.data[0]
+
+    questions_payload = []
+    for index, question_item in enumerate(ai_data.questions, start=1):
+        questions_payload.append({
+            "quiz_id": new_quiz["id"],
+            "question_number": index,
+            "prompt": question_item.prompt,
+            "options": question_item.options,
+            "correct_answer": question_item.correct_answer,
+            "explanation": question_item.explanation
+        })
+
+    questions_response = supabase.table("quiz_questions").insert(questions_payload).execute()
+    new_questions = questions_response.data or []
+
+    return {
+        "quiz": new_quiz,
+        "quiz_questions": new_questions
+    }
 
 # ==============================================================================
 # 7. QUIZ DETAIL & QUESTIONS

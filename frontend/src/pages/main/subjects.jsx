@@ -5,6 +5,8 @@ import QuizInfoPopup from '../../components/quizInfoPopup.jsx'
 import QuizPopup from '../../components/quizPopup.jsx'
 import ManageSubjectsPopup from '../../components/manageSubjectsPopup.jsx';
 import AddSubjectPopup from '../../components/addSubjectPopup.jsx';
+import { useNavigate } from 'react-router-dom';
+import { supabase } from '../../lib/supabase';
 import { formatDate } from '../../utils/formatDate';
 import '../../styles/pages/main/subjects.css'
 
@@ -21,6 +23,21 @@ function calculateAverageQuizScore(scores) {
 }
 
 function Subjects() {
+
+    const navigate = useNavigate();
+
+    const getAuthToken = async () => {
+        try {
+            const { data } = await supabase.auth.getSession();
+            if (data?.session?.access_token) {
+                localStorage.setItem('access_token', data.session.access_token);
+                return data.session.access_token;
+            }
+        } catch (error) {
+            console.error('Failed to get session:', error);
+        }
+        return localStorage.getItem('access_token');
+    };
 
     const [subject, setSubject] = useState(null); // for individual subject
     const [subjects, setSubjects] = useState([]); // for subject list
@@ -55,6 +72,7 @@ function Subjects() {
     const [isUploading, setIsUploading] = useState(false);
     const fileInputReference = useRef(null);
 
+    const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false);
 
     const sortedSubjects = [...subjects].sort((firstSubject, secondSubject) => {
         const isFirstActive = firstSubject.is_active_in_schedule !== false;
@@ -96,7 +114,12 @@ function Subjects() {
             formData.append('file', file);
             formData.append('subject_id', subject.id);
 
-            const token = localStorage.getItem('access_token');
+            const token = await getAuthToken();
+            if (!token) {
+                navigate('/login');
+                return;
+            }
+
             const response = await fetch('http://127.0.0.1:8000/api/documents/summarize', {
                 method: 'POST',
                 headers: {
@@ -106,6 +129,14 @@ function Subjects() {
             });
 
             const data = await response.json();
+
+            if (!response.ok) {
+                if (response.status === 401) {
+                    navigate('/login');
+                    return;
+                }
+                throw new Error(data.detail || 'Failed to summarize document');
+            }
 
             setCache((previousCache) => {
                 const currentSubjectData = previousCache[subject.id];
@@ -167,7 +198,12 @@ function Subjects() {
 
     useEffect(() => {
         async function loadData() {
-            const token = localStorage.getItem('access_token');
+            const token = await getAuthToken();
+            if (!token) {
+                navigate('/login');
+                return;
+            }
+
             const subRes = await fetch(`http://127.0.0.1:8000/api/subjects?semester_id=${localStorage.getItem('activeSemesterId')}`, {
                 method: "GET",
                 headers: { 
@@ -175,6 +211,11 @@ function Subjects() {
                     "Authorization": `Bearer ${token}`
                 }
             });
+            if (subRes.status === 401) {
+                navigate('/login');
+                return;
+            }
+
             const subData = await subRes.json();
             const list = subData.subjects || [];
             setSubjects(list);
@@ -236,18 +277,106 @@ function Subjects() {
         loadData();
     }, []);
 
+    const handleGenerateQuiz = async () => {
+        if (!selectedSummary) {
+            return;
+        }
+
+        setIsGeneratingQuiz(true);
+        try {
+            const relatedQuizIds = new Set();
+            for (let index = 0; index < quizzes.length; index += 1) {
+                const quizItem = quizzes[index];
+                if (quizItem.summary_id === selectedSummary.id) {
+                    relatedQuizIds.add(quizItem.id);
+                }
+            }
+
+            const previousQuestions = [];
+            for (let index = 0; index < quizQuestions.length; index += 1) {
+                const questionItem = quizQuestions[index];
+                if (relatedQuizIds.has(questionItem.quiz_id)) {
+                    previousQuestions.push(questionItem);
+                }
+            }
+
+            const token = await getAuthToken();
+            if (!token) {
+                navigate('/login');
+                return;
+            }
+
+            const payload = {
+                summary_id: selectedSummary.id,
+                extracted_text: selectedSummary.extracted_text,
+                previous_questions: previousQuestions
+            };
+
+            const response = await fetch('http://127.0.0.1:8000/api/generate_quiz', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                if (response.status === 401) {
+                    navigate('/login');
+                    return;
+                }
+                throw new Error(data.detail || 'Failed to generate quiz');
+            }
+
+            if (!data.quiz) {
+                throw new Error('No quiz returned from server');
+            }
+
+            setCache((previousCache) => {
+                const currentSubjectData = previousCache[subject.id];
+                return {
+                    ...previousCache,
+                    [subject.id]: {
+                        ...currentSubjectData,
+                        quizzes: [data.quiz, ...currentSubjectData.quizzes],
+                        quizQuestions: [...currentSubjectData.quizQuestions, ...data.quiz_questions]
+                    }
+                };
+            });
+
+            setSummaryPopupStatus(false);
+            setSelectedQuiz(data.quiz);
+            setSelectedQuizAttempt([]);
+            setSelectedQuizSummary(selectedSummary);
+            setActiveTab("quizzes");
+            setQuizInfoPopupStatus(true);
+
+        } catch (error) {
+            console.error('Failed to generate quiz:', error);
+        } finally {
+            setIsGeneratingQuiz(false);
+        }
+    };
+
     return(
         <div className='pageDisplay'>
             {summaryPopupStatus && (
                 <div>
                     <SummaryPopup
+                        id={selectedSummary.id}
                         title={selectedSummary.title}
                         subject={subject.name}
                         date={formatDate(selectedSummary.created_at)} 
                         overview={selectedSummary.overview}
                         glossary={selectedSummary.glossary}
                         keyConcepts={selectedSummary.key_concepts}
+                        extractedText={selectedSummary.extracted_text}
                         onClose={() => setSummaryPopupStatus(false)}
+                        isGeneratingQuiz={isGeneratingQuiz}
+                        handleGenerateQuiz={handleGenerateQuiz}
                     />
                 </div>
             )}
@@ -364,7 +493,7 @@ function Subjects() {
                 {
                    activeTab === "summaries" ? (
                     <div className='cardGrid'>
-                        {summaries.map((sum) => (
+                        {summaries.filter(Boolean).map((sum) => (
                         <button
                             className="summaryQuizCard"
                             key={sum.id} 
@@ -401,7 +530,7 @@ function Subjects() {
                     </div>
                    ):(
                     <div className='cardGrid'>
-                        {quizzes.map((quiz) => {
+                        {quizzes.filter(Boolean).map((quiz) => {
                             const relatedSummary = summaries.find((s) => s.id === quiz.summary_id);
                             const attempts = quizAttempts.filter((q) => q.quiz_id === quiz.id);
 

@@ -22,4 +22,5 @@ frontend/dist/
 Thumbs.db
 *.md
 *.txt
+!requirements.txt
 *.docx

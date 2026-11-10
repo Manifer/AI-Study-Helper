@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../lib/api';
 import { useState } from 'react';
 import { X, Plus, Check } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -45,9 +46,9 @@ function EditSemesterButton() {
             if (token) headers['Authorization'] = `Bearer ${token}`;
 
             const [daysRes, classesRes, semestersRes] = await Promise.all([
-                fetch(`http://127.0.0.1:8000/api/days?semester_id=${activeSemesterId}`, { headers }),
-                fetch(`http://127.0.0.1:8000/api/class_sessions?semester_id=${activeSemesterId}`, { headers }),
-                fetch('http://127.0.0.1:8000/api/semesters', { headers })
+                fetch(`${API_BASE_URL}/api/days?semester_id=${activeSemesterId}`, { headers }),
+                fetch(`${API_BASE_URL}/api/class_sessions?semester_id=${activeSemesterId}`, { headers }),
+                fetch(`${API_BASE_URL}/api/semesters`, { headers })
             ]);
 
             if (semestersRes.ok) {
@@ -206,7 +207,7 @@ function EditSemesterButton() {
         };
 
         try {
-            const response = await fetch(`http://127.0.0.1:8000/api/edit_semester/${activeSemesterId}`, {
+            const response = await fetch(`${API_BASE_URL}/api/edit_semester/${activeSemesterId}`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',

@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../lib/api';
 import { useState, useEffect, useRef } from 'react';
 import { BookOpen, Upload, File, CircleHelp } from 'lucide-react';
 import SummaryPopup from '../../components/summaryPopup.jsx'
@@ -119,7 +120,7 @@ function Subjects() {
                 return;
             }
 
-            const response = await fetch('http://127.0.0.1:8000/api/documents/summarize', {
+            const response = await fetch(`${API_BASE_URL}/api/documents/summarize`, {
                 method: 'POST',
                 headers: {
                     'Authorization': `Bearer ${token}`
@@ -204,7 +205,7 @@ function Subjects() {
                     return;
                 }
 
-                const subRes = await fetch(`http://127.0.0.1:8000/api/subjects?semester_id=${localStorage.getItem('activeSemesterId')}`, {
+                const subRes = await fetch(`${API_BASE_URL}/api/subjects?semester_id=${localStorage.getItem('activeSemesterId')}`, {
                     method: "GET",
                     headers: { 
                         "Content-Type": "application/json",
@@ -226,19 +227,19 @@ function Subjects() {
                 setSubject(list[0]);
 
                 const [attemptsRes, questionsRes, masteryRes] = await Promise.all([
-                    fetch(`http://127.0.0.1:8000/api/quiz_attempts`, {
+                    fetch(`${API_BASE_URL}/api/quiz_attempts`, {
                         headers: { 
                             "Content-Type": "application/json",
                             "Authorization": `Bearer ${token}`
                         }
                     }),
-                    fetch(`http://127.0.0.1:8000/api/quiz_questions`, {
+                    fetch(`${API_BASE_URL}/api/quiz_questions`, {
                         headers: { 
                             "Content-Type": "application/json",
                             "Authorization": `Bearer ${token}`
                         }
                     }),
-                    fetch(`http://127.0.0.1:8000/api/subject_mastery`, {
+                    fetch(`${API_BASE_URL}/api/subject_mastery`, {
                         headers: { 
                             "Content-Type": "application/json",
                             "Authorization": `Bearer ${token}`
@@ -262,10 +263,10 @@ function Subjects() {
                 
                 const cacheEntries = await Promise.all(list.map(async (sub) => {
                     const [sumRes, quizRes] = await Promise.all([
-                        fetch(`http://127.0.0.1:8000/api/summaries?subject_id=${sub.id}`, {
+                        fetch(`${API_BASE_URL}/api/summaries?subject_id=${sub.id}`, {
                             headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` }
                         }),
-                        fetch(`http://127.0.0.1:8000/api/quizzes?subject_id=${sub.id}`, {
+                        fetch(`${API_BASE_URL}/api/quizzes?subject_id=${sub.id}`, {
                             headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` }
                         })
                     ]);
@@ -313,7 +314,7 @@ function Subjects() {
                 return;
             }
 
-            const response = await fetch('http://127.0.0.1:8000/api/quiz_attempts', {
+            const response = await fetch(`${API_BASE_URL}/api/quiz_attempts`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -394,7 +395,7 @@ function Subjects() {
                 previous_questions: previousQuestions
             };
 
-            const response = await fetch('http://127.0.0.1:8000/api/generate_quiz', {
+            const response = await fetch(`${API_BASE_URL}/api/generate_quiz`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

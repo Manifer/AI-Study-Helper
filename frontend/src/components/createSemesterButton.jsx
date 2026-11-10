@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../lib/api';
 import { useState } from 'react';
 import { GraduationCap, X, Plus, Check } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -154,7 +155,7 @@ function CreateSemesterButton() {
         };
 
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/create_semester', {
+            const response = await fetch(`${API_BASE_URL}/api/create_semester`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

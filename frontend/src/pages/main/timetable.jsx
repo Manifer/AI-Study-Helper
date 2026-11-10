@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../lib/api';
 import { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Pencil, Trash2, Check, Calendar } from 'lucide-react';
 import AddTaskPopup from '../../components/addTaskPopup';
@@ -29,11 +30,11 @@ function Timetable() {
             };
 
             const [taskRes, subRes] = await Promise.all([
-                fetch(`http://127.0.0.1:8000/api/get_task_info?semester_id=${activeSemesterId}`, {
+                fetch(`${API_BASE_URL}/api/get_task_info?semester_id=${activeSemesterId}`, {
                     method: "GET",
                     headers
                 }),
-                fetch(`http://127.0.0.1:8000/api/subjects?semester_id=${activeSemesterId}`, {
+                fetch(`${API_BASE_URL}/api/subjects?semester_id=${activeSemesterId}`, {
                     method: "GET",
                     headers
                 })
@@ -75,7 +76,7 @@ function Timetable() {
         debounceTimersRef.current[taskId] = setTimeout(async () => {
             const token = localStorage.getItem('access_token');
             try {
-                await fetch(`http://127.0.0.1:8000/api/tasks/${taskId}`, {
+                await fetch(`${API_BASE_URL}/api/tasks/${taskId}`, {
                     method: 'PATCH',
                     headers: {
                         'Content-Type': 'application/json',
@@ -117,7 +118,7 @@ function Timetable() {
         debounceTimersRef.current[subtaskId] = setTimeout(async () => {
             const token = localStorage.getItem('access_token');
             try {
-                await fetch(`http://127.0.0.1:8000/api/subtasks/${subtaskId}`, {
+                await fetch(`${API_BASE_URL}/api/subtasks/${subtaskId}`, {
                     method: 'PATCH',
                     headers: {
                         'Content-Type': 'application/json',
@@ -158,7 +159,7 @@ function Timetable() {
         setDeleteLoading(true);
         const token = localStorage.getItem('access_token');
         try {
-            const response = await fetch(`http://127.0.0.1:8000/api/delete_task/${taskToDelete}`, {
+            const response = await fetch(`${API_BASE_URL}/api/delete_task/${taskToDelete}`, {
                 method: 'DELETE',
                 headers: {
                     'Content-Type': 'application/json',

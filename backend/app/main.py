@@ -42,6 +42,11 @@ app.add_middleware(
 )
 
 
+@app.get("/")
+def health_check():
+    return {"status": "healthy"}
+
+
 # ==============================================================================
 # 2. SHARED AUTH HELPER (Used across all protected endpoints)
 # ==============================================================================

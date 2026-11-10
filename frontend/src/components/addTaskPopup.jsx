@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../lib/api';
 import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import '../styles/components/addTaskPopup.css';
@@ -73,7 +74,7 @@ function AddTaskPopup({ onClose, existingTasks = [], subjects = [], onAddTask })
         };
 
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/add_task', {
+            const response = await fetch(`${API_BASE_URL}/api/add_task`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

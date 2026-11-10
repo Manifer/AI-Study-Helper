@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../lib/api';
 import { useState, useEffect } from 'react';
 import { Pencil, X } from 'lucide-react';
 import '../styles/components/editTaskButton.css';
@@ -77,7 +78,7 @@ function EditTaskButton({ task, subjects = [], onUpdateTask }) {
         };
 
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/edit_task', {
+            const response = await fetch(`${API_BASE_URL}/api/edit_task`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',

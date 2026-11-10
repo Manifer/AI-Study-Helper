@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../lib/api';
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import '../styles/components/manageSubjectsPopup.css';
@@ -39,7 +40,7 @@ function ManageSubjectsPopup({ onClose, subjects = [], onSave }) {
         };
 
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/subject_is_active', {
+            const response = await fetch(`${API_BASE_URL}/api/subject_is_active`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',

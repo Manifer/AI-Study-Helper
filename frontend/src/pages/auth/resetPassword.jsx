@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../lib/api';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
@@ -67,7 +68,7 @@ function ResetPassword() {
         const token = sessionData?.session?.access_token || "";
 
         try {
-            const response = await fetch("http://127.0.0.1:8000/api/auth/reset-password", {
+            const response = await fetch(`${API_BASE_URL}/api/auth/reset-password`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json"

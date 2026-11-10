@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../lib/api';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import reactLogo from '../../assets/react.svg';
@@ -75,7 +76,7 @@ function Register() {
     }
     setLoading(true);
     try {
-        const response = await fetch("http://127.0.0.1:8000/api/auth/register", {
+        const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
             method: "POST",
             headers: { 
                 "Content-Type": "application/json" 

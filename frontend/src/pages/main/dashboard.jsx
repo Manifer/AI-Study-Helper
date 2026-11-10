@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../lib/api';
 import { useState, useEffect } from 'react';
 import { Flame, Check, X } from 'lucide-react';
 import { formatDate } from '../../utils/formatDate';
@@ -67,7 +68,7 @@ function Dashboard() {
 
         async function loadDashboardData() {
             try {
-                const response = await fetch(`http://127.0.0.1:8000/api/dashboard?semester_id=${activeSemesterId}`, {
+                const response = await fetch(`${API_BASE_URL}/api/dashboard?semester_id=${activeSemesterId}`, {
                     method: "GET",
                     headers: {
                         "Content-Type": "application/json",

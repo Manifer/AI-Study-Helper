@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../lib/api';
 import { useState, useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
 import LogoutButton from './logoutButton';
@@ -25,7 +26,7 @@ function NavigationBar() {
                     headers['Authorization'] = `Bearer ${token}`;
                 }
 
-                const response = await fetch('http://127.0.0.1:8000/api/semesters', {
+                const response = await fetch(`${API_BASE_URL}/api/semesters`, {
                     method: 'GET',
                     headers: headers
                 });

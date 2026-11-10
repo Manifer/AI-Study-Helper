@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../lib/api';
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import ConfirmationPopup from './confirmationPopup';
@@ -20,7 +21,7 @@ function DeleteSemesterButton() {
             const { data: sessionData } = await supabase.auth.getSession();
             const token = sessionData?.session?.access_token || localStorage.getItem('access_token');
 
-            const response = await fetch(`http://127.0.0.1:8000/api/delete_semester/${activeSemesterId}`, {
+            const response = await fetch(`${API_BASE_URL}/api/delete_semester/${activeSemesterId}`, {
                 method: 'DELETE',
                 headers: {
                     'Content-Type': 'application/json',

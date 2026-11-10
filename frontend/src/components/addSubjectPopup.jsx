@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../lib/api';
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import '../styles/components/addSubjectPopup.css';
@@ -39,7 +40,7 @@ function AddSubjectPopup({ onClose, existingSubjects = [], onAddSubject }) {
         };
 
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/add_subject', {
+            const response = await fetch(`${API_BASE_URL}/api/add_subject`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

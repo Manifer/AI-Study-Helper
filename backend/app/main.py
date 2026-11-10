@@ -1,7 +1,7 @@
 import os
 import io
 import math
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from fastapi import FastAPI, Depends, Header, HTTPException, status, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
@@ -382,10 +382,6 @@ def delete_semester(semester_id: str, current_user = Depends(get_current_user)):
             pass
         try:
             supabase.table("streaks").delete().eq("semester_id", semester_id).execute()
-        except Exception:
-            pass
-        try:
-            supabase.table("break_day_rewards").delete().eq("semester_id", semester_id).execute()
         except Exception:
             pass
         try:
@@ -1227,3 +1223,126 @@ def update_task_status(task_id: str, body: TaskStatusUpdateBody):
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+# ==============================================================================
+# 9. Dashboard
+# ==============================================================================
+
+@app.get("/api/dashboard", tags=["Dashboard"])
+def get_dashboard(semester_id: str):
+    try:
+
+        now = datetime.now(timezone.utc)
+        seven_days_ago = now - timedelta(days=7)
+
+        semesterData = supabase.table("semesters").select("*").eq("id", semester_id).execute()
+        streakData = supabase.table("streaks").select("*").eq("semester_id", semester_id).execute()
+        subjectData = supabase.table("subjects").select("*").eq("semester_id", semester_id).execute()
+        taskData = supabase.table("tasks").select("*", count="exact").eq("semester_id", semester_id).execute()
+
+        completedTaskData = (
+            supabase.table("tasks")
+            .select("*", count="exact", head=True)
+            .eq("semester_id", semester_id)
+            .eq("is_completed", True)
+            .execute()
+        )
+        totalQuizzesData = (
+            supabase.table("quiz_attempts")
+            .select("id, quizzes!inner(summaries!inner(subjects!inner(semester_id)))", count="exact", head=True)
+            .eq("quizzes.summaries.subjects.semester_id", semester_id)
+            .execute()
+        )
+        recentQuizData = (
+            supabase.table("quiz_attempts")
+            .select("id, score, completed_at, quizzes(title, summaries(subjects(name, semester_id)))")
+            .gte("completed_at", seven_days_ago.isoformat())
+            .order("completed_at", desc=True)
+            .execute()
+        )
+        recapData = (
+            supabase.table("weekly_summaries")
+            .select("week_start_date, recap_text, focus_recommendation")
+            .eq("semester_id", semester_id)
+            .order("week_start_date", desc=True)
+            .limit(1)
+            .execute()
+        )
+
+        weeklyRecap = recapData.data[0] if recapData.data else None
+
+        tempSubjectData = []
+        tempTaskData = []
+        tempQuizData = []
+        subjectMasteryData = []
+        averageMastery = 0
+
+        for attempt in recentQuizData.data:
+            quiz_obj = attempt.get("quizzes") or {}
+            summary_obj = quiz_obj.get("summaries") or {}
+            subject_obj = summary_obj.get("subjects") or {}
+
+            if subject_obj.get("semester_id") == semester_id:
+                tempQuizData.append({
+                    "id": attempt["id"],
+                    "title": quiz_obj.get("title", "Quiz Attempt"),
+                    "subject_name": subject_obj.get("name", "Unknown Subject"),
+                    "score": round(attempt["score"]),
+                    "completed_at": attempt["completed_at"]
+                })
+
+        for subject in subjectData.data:
+            id = subject["id"]
+            name = subject["name"]
+            active = subject["is_active_in_schedule"]
+            tempSubjectData.append({
+                "id": id,
+                "name": name,
+                "active": active
+            })
+
+        for subject in tempSubjectData:
+            mastery = supabase.table("subject_mastery").select("*").eq("subject_id", subject["id"]).execute()
+            masteryScore = mastery.data[0]["mastery_score"] if mastery.data else 0
+            subjectMasteryData.append({
+                "id": subject["id"],
+                "name": subject["name"],
+                "mastery_score": masteryScore,
+                "is_active_in_schedule": subject["active"]
+            })
+            averageMastery += masteryScore
+
+        for task in taskData.data:
+            subjectName = ""
+            for subject in tempSubjectData:
+                if subject["id"] == task["subject_id"]:
+                    subjectName = subject["name"]
+            tempTaskData.append({
+                "id": task["id"],
+                "title": task["title"],
+                "type": task["type"],
+                "subject_name": subjectName,
+                "due_date": task["due_date"],
+                "is_completed": task["is_completed"]
+            })
+
+        kpis = {
+            "current_streak": streakData.data[0]["current_count"] if streakData.data else 0,
+            "tasks_completed": completedTaskData.count,
+            "tasks_total": taskData.count,
+            "total_quizzes": totalQuizzesData.count,
+            "average_mastery": round(averageMastery / len(subjectMasteryData)) if len(subjectMasteryData) > 0 else 0,
+            "start_date": semesterData.data[0]["start_date"] if semesterData.data else None,
+            "end_date": semesterData.data[0]["end_date"] if semesterData.data else None,
+            "is_semester_active": semesterData.data[0]["is_active"] if semesterData.data else False
+        }
+
+        return {
+            "kpis": kpis,
+            "subject_mastery": subjectMasteryData,
+            "upcoming_deadlines": tempTaskData,
+            "recent_quizzes": tempQuizData,
+            "weekly_recap": weeklyRecap
+        }
+
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))

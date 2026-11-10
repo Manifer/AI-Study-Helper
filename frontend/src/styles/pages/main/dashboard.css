@@ -1,0 +1,502 @@
+.dashboardPage {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-left: 10px;
+    height: 100%;
+    box-sizing: border-box;
+}
+
+.dashboardHeader {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    flex-shrink: 0;
+}
+
+.dashboardTitle {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 34px;
+    font-weight: bold;
+    color: #111111;
+    margin: 0;
+}
+
+.dashboardSemesterBadge {
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748B;
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    padding: 6px 14px;
+    border-radius: 20px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.dashboardKpiRow {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    width: 100%;
+    flex-shrink: 0;
+}
+
+.dashboardKpiCard {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 14px 18px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    box-sizing: border-box;
+}
+
+.dashboardKpiLabel {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #64748B;
+    margin: 0 0 6px 0;
+}
+
+.dashboardKpiValueRow {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.dashboardKpiNumber {
+    font-size: 28px;
+    font-weight: 700;
+    color: #111111;
+    line-height: 1;
+}
+
+.dashboardKpiNumberGreen {
+    font-size: 28px;
+    font-weight: 700;
+    color: #2E7D5B;
+    line-height: 1;
+}
+
+.dashboardKpiUnit {
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748B;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.dashboardKpiFlame {
+    color: #D97706;
+    display: inline-flex;
+    align-items: center;
+}
+
+.dashboardColumns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+}
+
+.dashboardColumn {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    height: 100%;
+    min-height: 0;
+}
+
+.dashboardCard {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 18px 20px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    flex: 1;
+    min-height: 0;
+}
+
+.dashboardCardHeader {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    flex-shrink: 0;
+}
+
+.dashboardCardTitle {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: #1E293B;
+    margin: 0;
+}
+
+.dashboardCardMeta {
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748B;
+}
+
+.dashboardCardScrollBox {
+    overflow-y: auto;
+    padding-right: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+    scrollbar-width: thin;
+    scrollbar-color: #CBD5E1 transparent;
+}
+
+.dashboardCardScrollBox::-webkit-scrollbar {
+    width: 5px;
+}
+
+.dashboardCardScrollBox::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.dashboardCardScrollBox::-webkit-scrollbar-thumb {
+    background: #CBD5E1;
+    border-radius: 4px;
+}
+
+.dashboardCardScrollBox::-webkit-scrollbar-thumb:hover {
+    background: #94A3B8;
+}
+
+.masteryItem {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-bottom: 2px;
+}
+
+.masteryInfo {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.masterySubjectName {
+    font-size: 13px;
+    font-weight: 600;
+    color: #1E293B;
+}
+
+.masteryPercentageGreen {
+    font-size: 13px;
+    font-weight: 700;
+    color: #2E7D5B;
+}
+
+.masteryPercentageRed {
+    font-size: 13px;
+    font-weight: 700;
+    color: #DC2626;
+}
+
+.masteryTrack {
+    width: 100%;
+    height: 8px;
+    background-color: #EFEFED;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.masteryFillGreen {
+    height: 100%;
+    background-color: #2E7D5B;
+    border-radius: 999px;
+    transition: width 0.3s ease;
+}
+
+.masteryFillRed {
+    height: 100%;
+    background-color: #DC2626;
+    border-radius: 999px;
+    transition: width 0.3s ease;
+}
+
+.deadlineCard {
+    display: grid;
+    grid-template-columns: 88px 1fr auto;
+    align-items: center;
+    padding: 10px 14px;
+    border: 1px solid #F1F5F9;
+    background-color: #FAFAFA;
+    border-radius: 8px;
+    gap: 14px;
+    flex-shrink: 0;
+    box-sizing: border-box;
+}
+
+.deadlineTypeExam {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 0;
+    border-radius: 4px;
+    color: #B91C1C;
+    background-color: #FDF2F2;
+    border: 1px solid #FECACA;
+    text-transform: capitalize;
+    text-align: center;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.deadlineTypeTest {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 0;
+    border-radius: 4px;
+    color: #B45309;
+    background-color: #FFFBEB;
+    border: 1px solid #FDE68A;
+    text-transform: capitalize;
+    text-align: center;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.deadlineTypeAssignment {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 0;
+    border-radius: 4px;
+    color: #1F5FA8;
+    background-color: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    text-transform: capitalize;
+    text-align: center;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.deadlineDetails {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.deadlineTitle {
+    font-size: 13px;
+    font-weight: 600;
+    color: #1E293B;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.deadlineSubject {
+    font-size: 11px;
+    color: #64748B;
+}
+
+.dueBadgeUrgent {
+    font-size: 11px;
+    font-weight: 700;
+    color: #DC2626;
+    background-color: #FEECEB;
+    border: 1px solid #FECACA;
+    padding: 4px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.dueBadgeNormal {
+    font-size: 11px;
+    font-weight: 500;
+    color: #64748B;
+    background-color: #F1F5F9;
+    border: 1px solid #E2E8F0;
+    padding: 4px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.quizActivityCard {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    border: 1px solid #F1F5F9;
+    background-color: #FAFAFA;
+    border-radius: 8px;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.quizActivityLeft {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.quizIconPass {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background-color: #EBF3FC;
+    color: #1F5FA8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.quizIconFail {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background-color: #FEECEB;
+    color: #DC2626;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.quizActivityDetails {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.quizActivityTitle {
+    font-size: 13px;
+    font-weight: 600;
+    color: #1E293B;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.quizActivityMeta {
+    font-size: 11px;
+    color: #64748B;
+}
+
+.quizScorePass {
+    font-size: 13px;
+    font-weight: 700;
+    color: #1F5FA8;
+    background-color: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    padding: 3px 8px;
+    border-radius: 6px;
+    flex-shrink: 0;
+}
+
+.quizScoreFail {
+    font-size: 13px;
+    font-weight: 700;
+    color: #DC2626;
+    background-color: #FEECEB;
+    border: 1px solid #FECACA;
+    padding: 3px 8px;
+    border-radius: 6px;
+    flex-shrink: 0;
+}
+
+.recapCard {
+    background-color: #EDF5FD;
+    border: 1px solid #CDE0F7;
+    border-radius: 12px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+}
+
+.recapHeader {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+}
+
+.recapTitle {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: #1F5FA8;
+    margin: 0;
+}
+
+.recapBadge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background-color: #DCEBFB;
+    color: #1F5FA8;
+}
+
+.recapBody {
+    font-size: 12px;
+    line-height: 1.5;
+    color: #334155;
+    margin: 0;
+}
+
+.recapFocus {
+    font-size: 12px;
+    line-height: 1.4;
+    color: #1F5FA8;
+    border-top: 1px solid #D4E5F9;
+    padding-top: 8px;
+    margin: 0;
+}
+
+.recapFocusLabel {
+    font-weight: 700;
+}
+
+.dashboardEmptyPlaceholder {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex: 1;
+    min-height: 80px;
+    font-size: 13px;
+    color: #94A3B8;
+    font-style: italic;
+}

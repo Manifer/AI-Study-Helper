@@ -16,6 +16,7 @@ function Dashboard() {
     const [subjectMasteries, setSubjectMasteries] = useState([]);
     const [upcomingDeadlines, setUpcomingDeadlines] = useState([]);
     const [recentQuizzes, setRecentQuizzes] = useState([]);
+    const [loading, setLoading] = useState(true);
     const [weeklyRecap, setWeeklyRecap] = useState(null);
     const [semesterInfo, setSemesterInfo] = useState('Active Semester');
     const [currentWeekNumber, setCurrentWeekNumber] = useState(0);
@@ -63,9 +64,11 @@ function Dashboard() {
         const activeSemesterId = localStorage.getItem('activeSemesterId');
         const token = localStorage.getItem('access_token');
         if (!activeSemesterId || !token) {
+            setLoading(false);
             return;
         }
 
+        setLoading(true);
         async function loadDashboardData() {
             try {
                 const response = await fetch(`${API_BASE_URL}/api/dashboard?semester_id=${activeSemesterId}`, {
@@ -184,6 +187,8 @@ function Dashboard() {
                 }
             } catch (error) {
                 console.error("Failed to load dashboard data:", error);
+            } finally {
+                setLoading(false);
             }
         }
 
@@ -234,6 +239,20 @@ function Dashboard() {
                 recapFocusText = weeklyRecap.focus_recommendation;
             }
         }
+    }
+
+    if (loading) {
+        return (
+            <div className="dashboardPage">
+                <div className="dashboardHeader">
+                    <h1 className="dashboardTitle">Dashboard</h1>
+                </div>
+                <div className="loadingContainer">
+                    <div className="loadingSpinner" />
+                    <p className="loadingText">Loading dashboard...</p>
+                </div>
+            </div>
+        );
     }
 
     return (

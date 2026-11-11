@@ -16,39 +16,50 @@ function Timetable() {
     const [subjects, setSubjects] = useState([]);
     const [taskToDelete, setTaskToDelete] = useState(null);
     const [deleteLoading, setDeleteLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
     const debounceTimersRef = useRef({});
 
     useEffect(() => {
         const activeSemesterId = localStorage.getItem('activeSemesterId');
-        if (!activeSemesterId) return;
+        if (!activeSemesterId) {
+            setLoading(false);
+            return;
+        }
 
         async function loadTimetableData() {
-            const token = localStorage.getItem('access_token');
-            const headers = { 
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${token}`
-            };
+            setLoading(true);
+            try {
+                const token = localStorage.getItem('access_token');
+                const headers = { 
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${token}`
+                };
 
-            const [taskRes, subRes] = await Promise.all([
-                fetch(`${API_BASE_URL}/api/get_task_info?semester_id=${activeSemesterId}`, {
-                    method: "GET",
-                    headers
-                }),
-                fetch(`${API_BASE_URL}/api/subjects?semester_id=${activeSemesterId}`, {
-                    method: "GET",
-                    headers
-                })
-            ]);
+                const [taskRes, subRes] = await Promise.all([
+                    fetch(`${API_BASE_URL}/api/get_task_info?semester_id=${activeSemesterId}`, {
+                        method: "GET",
+                        headers
+                    }),
+                    fetch(`${API_BASE_URL}/api/subjects?semester_id=${activeSemesterId}`, {
+                        method: "GET",
+                        headers
+                    })
+                ]);
 
-            if (taskRes.ok) {
-                const data = await taskRes.json();
-                setTasks(data[0] || []);
-                setSubtasks(data[1] || []);
-            }
+                if (taskRes.ok) {
+                    const data = await taskRes.json();
+                    setTasks(data[0] || []);
+                    setSubtasks(data[1] || []);
+                }
 
-            if (subRes.ok) {
-                const subData = await subRes.json();
-                setSubjects(subData.subjects || []);
+                if (subRes.ok) {
+                    const subData = await subRes.json();
+                    setSubjects(subData.subjects || []);
+                }
+            } catch (err) {
+                console.error(err);
+            } finally {
+                setLoading(false);
             }
         }
 
@@ -258,7 +269,12 @@ function Timetable() {
                     </div>
 
                     <div className="tasksBox">
-                        {(!sortedTasks || sortedTasks.length === 0) ? (
+                        {loading ? (
+                            <div className="loadingContainer">
+                                <div className="loadingSpinner" />
+                                <p className="loadingText">Loading tasks...</p>
+                            </div>
+                        ) : (!sortedTasks || sortedTasks.length === 0) ? (
                             <div className="tasksEmptyPlaceholder">No tasks yet</div>
                         ) : (
                             <div className="tasksList">

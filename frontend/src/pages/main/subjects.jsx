@@ -42,7 +42,8 @@ function Subjects() {
 
     const [subject, setSubject] = useState(null); // for individual subject
     const [subjects, setSubjects] = useState([]); // for subject list
-    const [cache, setCache] = useState({});       // cache: { [subjectId]: { summaries: [], quizzes: [], quizAttempts: [], quizQuestions: [] } }
+    const [cache, setCache] = useState({});
+    const [loading, setLoading] = useState(true);       // cache: { [subjectId]: { summaries: [], quizzes: [], quizAttempts: [], quizQuestions: [] } }
 
     const [summaryPopupStatus, setSummaryPopupStatus] = useState(false);
     const [selectedSummary, setSelectedSummary] = useState(null);
@@ -198,6 +199,7 @@ function Subjects() {
 
     useEffect(() => {
         async function loadData() {
+            setLoading(true);
             try {
                 const token = await getAuthToken();
                 if (!token) {
@@ -297,6 +299,8 @@ function Subjects() {
                 setCache(initialCache);
             } catch (error) {
                 console.error("Failed to load subject data:", error);
+            } finally {
+                setLoading(false);
             }
         }
 
@@ -491,6 +495,13 @@ function Subjects() {
                 </div>
             )}
             <p className='subjectPageTitle'>Subjects</p>
+            {loading ? (
+                <div className="loadingContainer">
+                    <div className="loadingSpinner" />
+                    <p className="loadingText">Loading subjects...</p>
+                </div>
+            ) : (
+                <>
             <div className='subjectPillsRow'>
                 <div className='subjectPillsContainer'>
                     <div className='subjectPillsScrollBox'>
@@ -664,6 +675,8 @@ function Subjects() {
                    ) 
                 }
             </div>
+                </>
+            )}
 
             {manageSubjectsPopupStatus && (
                 <ManageSubjectsPopup

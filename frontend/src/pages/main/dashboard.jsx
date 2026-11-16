@@ -61,17 +61,14 @@ function Dashboard() {
     }
 
     useEffect(() => {
-        const activeSemesterId = localStorage.getItem('activeSemesterId');
-        const token = localStorage.getItem('access_token');
-        if (!activeSemesterId || !token) {
-            setLoading(false);
-            return;
-        }
-
-        setLoading(true);
-        async function loadDashboardData() {
+        async function loadDashboardData(semesterId) {
+            const token = localStorage.getItem('access_token');
+            if (!semesterId || !token) {
+                return;
+            }
+            setLoading(true);
             try {
-                const response = await fetch(`${API_BASE_URL}/api/dashboard?semester_id=${activeSemesterId}`, {
+                const response = await fetch(`${API_BASE_URL}/api/dashboard?semester_id=${semesterId}`, {
                     method: "GET",
                     headers: {
                         "Content-Type": "application/json",
@@ -192,7 +189,24 @@ function Dashboard() {
             }
         }
 
-        loadDashboardData();
+        const activeSemesterId = localStorage.getItem('activeSemesterId');
+        if (activeSemesterId) {
+            loadDashboardData(activeSemesterId);
+        } else {
+            setLoading(true);
+        }
+
+        const handleSemesterChange = () => {
+            const currentSemesterId = localStorage.getItem('activeSemesterId');
+            if (currentSemesterId) {
+                loadDashboardData(currentSemesterId);
+            }
+        };
+
+        window.addEventListener('activeSemesterChanged', handleSemesterChange);
+        return () => {
+            window.removeEventListener('activeSemesterChanged', handleSemesterChange);
+        };
     }, []);
 
     const activeSubjectMasteries = [];

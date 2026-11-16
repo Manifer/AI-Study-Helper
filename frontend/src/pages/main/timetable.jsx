@@ -20,13 +20,10 @@ function Timetable() {
     const debounceTimersRef = useRef({});
 
     useEffect(() => {
-        const activeSemesterId = localStorage.getItem('activeSemesterId');
-        if (!activeSemesterId) {
-            setLoading(false);
-            return;
-        }
-
-        async function loadTimetableData() {
+        async function loadTimetableData(semesterId) {
+            if (!semesterId) {
+                return;
+            }
             setLoading(true);
             try {
                 const token = localStorage.getItem('access_token');
@@ -35,7 +32,7 @@ function Timetable() {
                     "Authorization": `Bearer ${token}`
                 };
 
-                const response = await fetch(`${API_BASE_URL}/api/load_timetable?semester_id=${activeSemesterId}`, {
+                const response = await fetch(`${API_BASE_URL}/api/load_timetable?semester_id=${semesterId}`, {
                     method: "GET",
                     headers: headers
                 });
@@ -77,7 +74,24 @@ function Timetable() {
             }
         }
 
-        loadTimetableData();
+        const activeSemesterId = localStorage.getItem('activeSemesterId');
+        if (activeSemesterId) {
+            loadTimetableData(activeSemesterId);
+        } else {
+            setLoading(true);
+        }
+
+        const handleSemesterChange = () => {
+            const currentSemesterId = localStorage.getItem('activeSemesterId');
+            if (currentSemesterId) {
+                loadTimetableData(currentSemesterId);
+            }
+        };
+
+        window.addEventListener('activeSemesterChanged', handleSemesterChange);
+        return () => {
+            window.removeEventListener('activeSemesterChanged', handleSemesterChange);
+        };
     }, []);
 
     const handleToggleTask = (taskId) => {
@@ -247,7 +261,13 @@ function Timetable() {
                 </div>
             </div>
 
-            <div className="timetableLayout">
+            {loading ? (
+                <div className="loadingContainer">
+                    <div className="loadingSpinner" />
+                    <p className="loadingText">Loading timetable...</p>
+                </div>
+            ) : (
+                <div className="timetableLayout">
                 <div className="timetableLeftSection">
                     <div className="weekSwitcher">
                         <button className="weekSwitchButton" type="button" aria-label="Previous week">
@@ -283,12 +303,7 @@ function Timetable() {
                     </div>
 
                     <div className="tasksBox">
-                        {loading ? (
-                            <div className="loadingContainer">
-                                <div className="loadingSpinner" />
-                                <p className="loadingText">Loading tasks...</p>
-                            </div>
-                        ) : (!sortedTasks || sortedTasks.length === 0) ? (
+                        {(!sortedTasks || sortedTasks.length === 0) ? (
                             <div className="tasksEmptyPlaceholder">No tasks yet</div>
                         ) : (
                             <div className="tasksList">
@@ -367,6 +382,7 @@ function Timetable() {
                     </div>
                 </div>
             </div>
+            )}
 
             {addTaskPopupStatus && (
                 <AddTaskPopup

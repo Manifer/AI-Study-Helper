@@ -198,7 +198,10 @@ function Subjects() {
     };
 
     useEffect(() => {
-        async function loadData() {
+        async function loadData(semesterId) {
+            if (!semesterId) {
+                return;
+            }
             setLoading(true);
             try {
                 const token = await getAuthToken();
@@ -207,8 +210,7 @@ function Subjects() {
                     return;
                 }
 
-                const activeSemesterId = localStorage.getItem('activeSemesterId');
-                const response = await fetch(`${API_BASE_URL}/api/load_subjects?semester_id=${activeSemesterId}`, {
+                const response = await fetch(`${API_BASE_URL}/api/load_subjects?semester_id=${semesterId}`, {
                     method: "GET",
                     headers: { 
                         "Content-Type": "application/json",
@@ -296,7 +298,24 @@ function Subjects() {
             }
         }
 
-        loadData();
+        const activeSemesterId = localStorage.getItem('activeSemesterId');
+        if (activeSemesterId) {
+            loadData(activeSemesterId);
+        } else {
+            setLoading(true);
+        }
+
+        const handleSemesterChange = () => {
+            const currentSemesterId = localStorage.getItem('activeSemesterId');
+            if (currentSemesterId) {
+                loadData(currentSemesterId);
+            }
+        };
+
+        window.addEventListener('activeSemesterChanged', handleSemesterChange);
+        return () => {
+            window.removeEventListener('activeSemesterChanged', handleSemesterChange);
+        };
     }, []);
 
     const [isSubmittingQuiz, setIsSubmittingQuiz] = useState(false);

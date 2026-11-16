@@ -453,101 +453,99 @@ def delete_semester(semester_id: str, current_user = Depends(get_current_user)):
 #    Used in: frontend/src/pages/main/subjects.jsx
 # ==============================================================================
 
-@app.get("/api/subjects", tags=["Subjects"])
-def get_subjects(semester_id: str, current_user = Depends(get_current_user)):
-    """Fetches subjects for a specific semester (used by subjects.jsx)."""
-    print("Request made by user:", current_user.id)
-    
-    response = (
-        supabase.table("subjects")
-        .select("*")
-        .eq("semester_id", semester_id)
-        .execute()
-    )
-    return {"subjects": response.data}
+@app.get("/api/load_subjects", tags=["Subjects"])
+def load_subjects(semester_id: str):
+    try:
+        subject_response = supabase.table("subjects").select("*").eq("semester_id", semester_id).execute()
 
-@app.get("/api/summaries", tags=["Summaries"])
-def get_summaries(subject_id: str, current_user = Depends(get_current_user)):
-    """Fetches all summaries for a specific subject (used by subjects.jsx)."""
-    print("Request made by user:", current_user.id)
-    
-    response = (
-        supabase.table("summaries")
-        .select("*")
-        .eq("subject_id", subject_id)
-        .order("created_at", desc=True)
-        .execute()
-    )
-    return {"summaries": response.data}
+        subjectData = []
+        summaryData = []
+        quizData = []
+        quizQuestionData = []
+        quizAttemptData = []
+        subjectMasteryData = []
 
-@app.get("/api/quizzes", tags=["Quizzes"])
-def get_quizzes(subject_id: str = None, semester_id: str = None, current_user = Depends(get_current_user)):
-    """
-    Fetches quizzes filtered by either subject_id or semester_id (used by subjects.jsx).
-    Maps subject_id -> summaries -> quizzes.
-    """
-    print("Request made by user:", current_user.id)
-    
-    # 1. Filter by specific subject
-    if subject_id:
-        summaries_resp = supabase.table("summaries").select("id").eq("subject_id", subject_id).execute()
-        summary_ids = [s["id"] for s in (summaries_resp.data or [])]
-        
-        if not summary_ids:
-            return {"quizzes": []}
-            
-        response = (
-            supabase.table("quizzes")
-            .select("*")
-            .in_("summary_id", summary_ids)
-            .order("created_at", desc=True)
-            .execute()
-        )
-        return {"quizzes": response.data}
+        if subject_response.data:
+            for subject in subject_response.data:
+                subjectData.append({
+                    "id": subject["id"],
+                    "semester_id": subject["semester_id"],
+                    "name": subject["name"],
+                    "is_active_in_schedule": subject["is_active_in_schedule"],
+                    "created_at": subject["created_at"]
+                })
 
-    # 2. Filter by whole semester
-    if semester_id:
-        subjects_resp = supabase.table("subjects").select("id").eq("semester_id", semester_id).execute()
-        subject_ids = [s["id"] for s in (subjects_resp.data or [])]
-        
-        if not subject_ids:
-            return {"quizzes": []}
-            
-        summaries_resp = supabase.table("summaries").select("id").in_("subject_id", subject_ids).execute()
-        summary_ids = [s["id"] for s in (summaries_resp.data or [])]
-        
-        if not summary_ids:
-            return {"quizzes": []}
-            
-        response = (
-            supabase.table("quizzes")
-            .select("*")
-            .in_("summary_id", summary_ids)
-            .order("created_at", desc=True)
-            .execute()
-        )
-        return {"quizzes": response.data}
+                getSummaries = supabase.table("summaries").select("*").eq("subject_id", subject["id"]).order("created_at", desc=True).execute()
+                if getSummaries.data:
+                    for summary in getSummaries.data:
+                        summaryData.append({
+                            "id": summary["id"],
+                            "subject_id": summary["subject_id"],
+                            "title": summary["title"],
+                            "overview": summary.get("overview", ""),
+                            "key_concepts": summary.get("key_concepts", []),
+                            "glossary": summary.get("glossary", []),
+                            "extracted_text": summary.get("extracted_text", ""),
+                            "created_at": summary["created_at"]
+                        })
 
-    # 3. Fallback: all quizzes
-    response = (
-        supabase.table("quizzes")
-        .select("*")
-        .order("created_at", desc=True)
-        .execute()
-    )
-    return {"quizzes": response.data}
+                        getQuizzes = supabase.table("quizzes").select("*").eq("summary_id", summary["id"]).order("created_at", desc=True).execute()
+                        if getQuizzes.data:
+                            for quiz in getQuizzes.data:
+                                quizData.append({
+                                    "id": quiz["id"],
+                                    "subject_id": subject["id"],
+                                    "summary_id": quiz["summary_id"],
+                                    "title": quiz["title"],
+                                    "created_at": quiz["created_at"]
+                                })
 
-@app.get("/api/quiz_attempts", tags=["Quizzes"])
-def get_quiz_attempts(current_user = Depends(get_current_user)):
-    """Fetches quiz attempts to calculate high scores (used by subjects.jsx)."""
-    print("Request made by user:", current_user.id)
-    
-    response = (
-        supabase.table("quiz_attempts")
-        .select("*")
-        .execute()
-    )
-    return {"quiz_attempts": response.data}
+                                getQuestions = supabase.table("quiz_questions").select("*").eq("quiz_id", quiz["id"]).order("question_number").execute()
+                                if getQuestions.data:
+                                    for question in getQuestions.data:
+                                        quizQuestionData.append({
+                                            "id": question["id"],
+                                            "quiz_id": question["quiz_id"],
+                                            "question_number": question.get("question_number", 1),
+                                            "prompt": question.get("prompt", ""),
+                                            "options": question.get("options", []),
+                                            "correct_answer": question.get("correct_answer", ""),
+                                            "explanation": question.get("explanation", "")
+                                        })
+
+                                getAttempts = supabase.table("quiz_attempts").select("*").eq("quiz_id", quiz["id"]).order("created_at", desc=True).execute()
+                                if getAttempts.data:
+                                    for attempt in getAttempts.data:
+                                        quizAttemptData.append({
+                                            "id": attempt["id"],
+                                            "quiz_id": attempt["quiz_id"],
+                                            "score": attempt.get("score", 0),
+                                            "total_questions": attempt.get("total_questions", 0),
+                                            "correct_answers": attempt.get("correct_answers", 0),
+                                            "created_at": attempt.get("created_at", "")
+                                        })
+
+                getMastery = supabase.table("subject_mastery").select("*").eq("subject_id", subject["id"]).execute()
+                if getMastery.data:
+                    for mastery in getMastery.data:
+                        subjectMasteryData.append({
+                            "id": mastery["id"],
+                            "subject_id": mastery["subject_id"],
+                            "mastery_score": mastery["mastery_score"],
+                            "last_updated": mastery.get("last_updated", "")
+                        })
+
+        return {
+            "subjects": subjectData,
+            "summaries": summaryData,
+            "quizzes": quizData,
+            "quiz_questions": quizQuestionData,
+            "quiz_attempts": quizAttemptData,
+            "subject_mastery": subjectMasteryData
+        }
+
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 class SubjectUpdateStatus(BaseModel):
     subjects: List[Dict] = []
@@ -993,68 +991,22 @@ def submit_quiz_attempt(body: QuizAttemptSubmission, current_user = Depends(get_
         "mastery": mastery_result
     }
 
-@app.get("/api/subject_mastery", tags=["Quizzes"])
-def get_subject_mastery(subject_id: Optional[str] = None, current_user = Depends(get_current_user)):
-    query = supabase.table("subject_mastery").select("*")
-    if subject_id:
-        query = query.eq("subject_id", subject_id)
-    response = query.execute()
-    return {"subject_mastery": response.data or []}
-
 # ==============================================================================
-# 7. QUIZ DETAIL & QUESTIONS
-#    Used in: Quiz taking flow / modals (upcoming quiz features)
+# 7. Timetable & Tasks
 # ==============================================================================
 
-@app.get("/api/quiz", tags=["Quizzes"])
-def get_quiz_by_summary(summary_id: str, current_user = Depends(get_current_user)):
-    """Fetches a quiz associated with a specific summary."""
-    print("Request made by user:", current_user.id)
-    
-    response = (
-        supabase.table("quizzes")
-        .select("*")
-        .eq("summary_id", summary_id)
-        .order("created_at", desc=True)
-        .execute()
-    )
-    return {"quizzes": response.data}
-
-@app.get("/api/quiz_questions", tags=["Quizzes"])
-def get_quiz_questions(quiz_id: str = None, current_user = Depends(get_current_user)):
-    """Fetches ordered questions and options for taking a quiz, or all quiz questions if quiz_id is omitted."""
-    print("Request made by user:", current_user.id)
-    
-    query = supabase.table("quiz_questions").select("*").order("question_number")
-    if quiz_id:
-        query = query.eq("quiz_id", quiz_id)
-        
-    response = query.execute()
-    return {"quiz_questions": response.data}
-
-# ==============================================================================
-# 8. Tasks
-# ==============================================================================
-
-@app.get("/api/get_task_info", tags=["Tasks"])
-def get_task_info(semester_id: str):
+@app.get("/api/load_timetable", tags=["Timetable"])
+def load_timetable(semester_id: str):
     try:
-        response = supabase.table("tasks").select("*").eq("semester_id", semester_id).execute()
+        task_response = supabase.table("tasks").select("*").eq("semester_id", semester_id).execute()
+
         taskData = []
-        subTaskData = []
+        subjectData = []
         
-        if response.data:
-            for task in response.data:
+        if task_response.data:
+            for task in task_response.data:
+                subTaskData = []
                 getSubject = supabase.table("subjects").select("*").eq("id", task["subject_id"]).execute()
-                taskData.append({
-                    "id": task["id"],
-                    "subject_id": task["subject_id"],
-                    "title": task["title"],
-                    "type": task["type"],
-                    "due_date": task["due_date"],
-                    "is_completed": task["is_completed"],
-                    "subject_name": getSubject.data[0]["name"] if (getSubject.data and len(getSubject.data) > 0) else ""
-                })
 
                 getSubTask = supabase.table("task_items").select("*").eq("task_id", task["id"]).execute()
                 for subTask in getSubTask.data:
@@ -1063,9 +1015,35 @@ def get_task_info(semester_id: str):
                         "task_id": task["id"], 
                         "description": subTask["description"],
                         "is_completed": subTask["is_completed"],
-                    })
-        return [taskData, subTaskData]
-            
+                    })        
+
+                taskData.append({
+                    "id": task["id"],
+                    "subject_id": task["subject_id"],
+                    "title": task["title"],
+                    "type": task["type"],
+                    "due_date": task["due_date"],
+                    "is_completed": task["is_completed"],
+                    "subject_name": getSubject.data[0]["name"] if (getSubject.data and len(getSubject.data) > 0) else "",
+                    "subtasks": subTaskData
+                })
+
+        subject_response = supabase.table("subjects").select("*").eq("semester_id", semester_id).execute()
+
+        for subject in subject_response.data:
+            subjectData.append({
+                "id": subject["id"],
+                "semester_id": subject["semester_id"],
+                "name": subject["name"],
+                "is_active_in_schedule": subject["is_active_in_schedule"],
+                "created_at": subject["created_at"]
+            })
+
+        return {
+            "tasks": taskData,
+            "subjects": subjectData
+        }
+
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 

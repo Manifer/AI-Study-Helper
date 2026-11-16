@@ -35,26 +35,40 @@ function Timetable() {
                     "Authorization": `Bearer ${token}`
                 };
 
-                const [taskRes, subRes] = await Promise.all([
-                    fetch(`${API_BASE_URL}/api/get_task_info?semester_id=${activeSemesterId}`, {
-                        method: "GET",
-                        headers
-                    }),
-                    fetch(`${API_BASE_URL}/api/subjects?semester_id=${activeSemesterId}`, {
-                        method: "GET",
-                        headers
-                    })
-                ]);
+                const response = await fetch(`${API_BASE_URL}/api/load_timetable?semester_id=${activeSemesterId}`, {
+                    method: "GET",
+                    headers: headers
+                });
 
-                if (taskRes.ok) {
-                    const data = await taskRes.json();
-                    setTasks(data[0] || []);
-                    setSubtasks(data[1] || []);
-                }
+                if (response.ok) {
+                    const data = await response.json();
+                    let fetchedTasks = [];
+                    let fetchedSubjects = [];
 
-                if (subRes.ok) {
-                    const subData = await subRes.json();
-                    setSubjects(subData.subjects || []);
+                    if (Array.isArray(data)) {
+                        fetchedTasks = data[0] || [];
+                        fetchedSubjects = data[1] || [];
+                    } else {
+                        fetchedTasks = data.tasks || [];
+                        fetchedSubjects = data.subjects || [];
+                    }
+
+                    setTasks(fetchedTasks);
+
+                    let extractedSubtasks = data.subtasks || [];
+                    if (extractedSubtasks.length === 0) {
+                        extractedSubtasks = [];
+                        for (let i = 0; i < fetchedTasks.length; i = i + 1) {
+                            const taskItem = fetchedTasks[i];
+                            if (taskItem.subtasks && Array.isArray(taskItem.subtasks)) {
+                                for (let j = 0; j < taskItem.subtasks.length; j = j + 1) {
+                                    extractedSubtasks.push(taskItem.subtasks[j]);
+                                }
+                            }
+                        }
+                    }
+                    setSubtasks(extractedSubtasks);
+                    setSubjects(fetchedSubjects);
                 }
             } catch (err) {
                 console.error(err);

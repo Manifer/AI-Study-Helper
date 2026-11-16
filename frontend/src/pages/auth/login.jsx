@@ -85,7 +85,6 @@ function Login() {
         }
         console.log('Login success:', data);
 
-        // Store access token and sync Supabase session
         if (data.session?.access_token) {
             localStorage.setItem('access_token', data.session.access_token);
         }
@@ -94,6 +93,32 @@ function Login() {
                 access_token: data.session.access_token,
                 refresh_token: data.session.refresh_token
             });
+        }
+
+        try {
+            const semRes = await fetch(`${API_BASE_URL}/api/semesters`, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${data.session.access_token}`
+                }
+            });
+            if (semRes.ok) {
+                const semData = await semRes.json();
+                const semesterList = semData.semesters || semData.semester || [];
+                if (semesterList && semesterList.length > 0) {
+                    let activeSemester = semesterList[0];
+                    for (let i = 0; i < semesterList.length; i = i + 1) {
+                        if (semesterList[i].is_active) {
+                            activeSemester = semesterList[i];
+                            break;
+                        }
+                    }
+                    localStorage.setItem('activeSemesterId', activeSemester.id);
+                }
+            }
+        } catch (fetchErr) {
+            console.error('Prefetch semester error:', fetchErr);
         }
 
         navigate('/');

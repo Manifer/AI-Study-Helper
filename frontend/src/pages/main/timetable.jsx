@@ -21,6 +21,7 @@ function Timetable() {
     const [deleteLoading, setDeleteLoading] = useState(false);
     const [loading, setLoading] = useState(true);
     const debounceTimersRef = useRef({});
+    const gridScrollRef = useRef(null);
 
     useEffect(() => {
         async function loadTimetableData(semesterId) {
@@ -98,6 +99,13 @@ function Timetable() {
             window.removeEventListener('activeSemesterChanged', handleSemesterChange);
         };
     }, []);
+
+    useEffect(() => {
+        if (!loading && gridScrollRef.current) {
+            const targetHour = currentHour >= 7 && currentHour <= 22 ? currentHour - 1 : 7;
+            gridScrollRef.current.scrollTop = targetHour * 64;
+        }
+    }, [loading]);
 
     const handleToggleTask = (taskId) => {
         const targetTask = tasks.find((t) => t.id === taskId);
@@ -371,10 +379,13 @@ function Timetable() {
     const now = new Date();
     const currentHour = now.getHours();
     const currentMinute = now.getMinutes();
-    const isCurrentTimeVisible = weekOffset === 0 && currentHour >= 8 && currentHour < 18;
-    const currentTimeTopPx = ((currentHour - 8) + currentMinute / 60) * 64;
+    const isCurrentTimeVisible = weekOffset === 0;
+    const currentTimeTopPx = (currentHour + currentMinute / 60) * 64;
 
-    const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+    const HOURS = [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+        12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23
+    ];
 
     const CLASS_SESSION_STYLE = {
         bg: '#ECE8E1',
@@ -391,7 +402,7 @@ function Timetable() {
         const endHour = parseInt(endParts[0], 10);
         const endMin = parseInt(endParts[1] || '0', 10);
 
-        const top = Math.max(0, ((startHour - 8) + startMin / 60) * 64);
+        const top = Math.max(0, (startHour + startMin / 60) * 64);
         const duration = Math.max(0.5, (endHour + endMin / 60) - (startHour + startMin / 60));
         const height = duration * 64 - 4;
 
@@ -460,7 +471,7 @@ function Timetable() {
                             ))}
                         </div>
 
-                        <div className="timetableGridScroll">
+                        <div className="timetableGridScroll" ref={gridScrollRef}>
                             <div className="timetableGridBody">
                                 <div className="timetableTimeColumn">
                                     {HOURS.map((h) => (
@@ -533,7 +544,7 @@ function Timetable() {
                                                     const endHour = blockEnd.getHours();
                                                     const endMin = blockEnd.getMinutes();
 
-                                                    const top = Math.max(0, ((startHour - 8) + startMin / 60) * 64);
+                                                    const top = Math.max(0, (startHour + startMin / 60) * 64);
                                                     const duration = Math.max(0.5, (endHour + endMin / 60) - (startHour + startMin / 60));
                                                     const height = Math.max(34, duration * 64 - 4);
 

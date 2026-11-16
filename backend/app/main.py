@@ -1,6 +1,7 @@
 import os
 import io
 import math
+import random
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from fastapi import FastAPI, Depends, Header, HTTPException, status, UploadFile, File, Form
@@ -247,13 +248,18 @@ def create_semester(body: SemesterCreateRequest, current_user = Depends(get_curr
         new_sem_id = created_semester["id"]
 
         if body.subjects:
+            preset_colors = ["#10B981", "#3B82F6", "#F59E0B", "#8B5CF6"]
             subject_rows = []
+            assigned_index = 0
             for sub_name in body.subjects:
                 cleaned = sub_name.strip()
                 if cleaned != "":
+                    color_choice = preset_colors[assigned_index % len(preset_colors)]
+                    assigned_index = assigned_index + 1
                     subject_rows.append({
                         "semester_id": new_sem_id,
-                        "name": cleaned
+                        "name": cleaned,
+                        "color": color_choice
                     })
             if len(subject_rows) > 0:
                 supabase.table("subjects").insert(subject_rows).execute()
@@ -472,6 +478,7 @@ def load_subjects(semester_id: str):
                     "semester_id": subject["semester_id"],
                     "name": subject["name"],
                     "is_active_in_schedule": subject["is_active_in_schedule"],
+                    "color": subject.get("color") or "#3B82F6",
                     "created_at": subject["created_at"]
                 })
 
@@ -559,6 +566,40 @@ def subject_status_change(body: SubjectUpdateStatus):
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+def get_next_subject_color(semester_id: str):
+    preset_colors = ["#10B981", "#3B82F6", "#F59E0B", "#8B5CF6"]
+
+    existing_response = supabase.table("subjects").select("color").eq("semester_id", semester_id).execute()
+    existing_subjects = existing_response.data
+    
+    used_colors = []
+    if existing_subjects:
+        for item in existing_subjects:
+            if item.get("color"):
+                used_colors.append(item["color"])
+
+    color_counts = {}
+    for color in preset_colors:
+        color_counts[color] = 0
+
+    for color in used_colors:
+        if color in color_counts:
+            color_counts[color] = color_counts[color] + 1
+
+    lowest_count = 999999
+    for color in preset_colors:
+        count = color_counts[color]
+        if count < lowest_count:
+            lowest_count = count
+
+    available_colors = []
+    for color in preset_colors:
+        if color_counts[color] == lowest_count:
+            available_colors.append(color)
+
+    chosen_color = random.choice(available_colors)
+    return chosen_color
+
 class AddSubject(BaseModel):
     semester_id: str
     name: str
@@ -567,10 +608,12 @@ class AddSubject(BaseModel):
 @app.post("/api/add_subject", tags=["Subjects"])
 def add_subject(body: AddSubject):
     try:
+        chosen_color = get_next_subject_color(body.semester_id)
         subjectRowInjection = {
             "semester_id": body.semester_id,
             "name": body.name,
             "is_active_in_schedule": body.is_active_in_schedule,
+            "color": chosen_color
         }
 
         insertSubject = supabase.table("subjects").insert(subjectRowInjection).execute()
@@ -1036,12 +1079,48 @@ def load_timetable(semester_id: str):
                 "semester_id": subject["semester_id"],
                 "name": subject["name"],
                 "is_active_in_schedule": subject["is_active_in_schedule"],
+                "color": subject.get("color") or "#3B82F6",
                 "created_at": subject["created_at"]
             })
 
+        class_response = supabase.table("class_sessions").select("*").eq("semester_id", semester_id).execute()
+        classData = []
+        if class_response.data:
+            for cs in class_response.data:
+                classData.append({
+                    "id": cs["id"],
+                    "semester_id": cs["semester_id"],
+                    "weekday": cs["weekday"],
+                    "start_time": cs["start_time"],
+                    "end_time": cs["end_time"]
+                })
+
+        blocks_response = supabase.table("schedule_blocks").select("*").eq("semester_id", semester_id).execute()
+        scheduleBlockData = []
+        if blocks_response.data:
+            for block in blocks_response.data:
+                scheduleBlockData.append({
+                    "id": block["id"],
+                    "semester_id": block["semester_id"],
+                    "subject_id": block["subject_id"],
+                    "task_id": block.get("task_id"),
+                    "subtask_id": block.get("subtask_id"),
+                    "summary_id": block.get("summary_id"),
+                    "quiz_id": block.get("quiz_id"),
+                    "session_type": block.get("session_type", "study"),
+                    "title": block.get("title", ""),
+                    "start_time": block.get("start_time"),
+                    "end_time": block.get("end_time"),
+                    "status": block.get("status", "scheduled"),
+                    "is_completed": block.get("is_completed", False),
+                    "completed_at": block.get("completed_at")
+                })
+
         return {
             "tasks": taskData,
-            "subjects": subjectData
+            "subjects": subjectData,
+            "class_sessions": classData,
+            "schedule_blocks": scheduleBlockData
         }
 
     except Exception as e:
@@ -1177,11 +1256,19 @@ def update_subtask(subtask_id: str, body: SubtaskUpdateBody):
             .execute()
         )
 
+        supabase.table("schedule_blocks").update({
+            "is_completed": body.is_completed,
+            "status": "completed" if body.is_completed else "scheduled"
+        }).eq("subtask_id", subtask_id).execute()
+
         if response.data and len(response.data) > 0:
             task_id = response.data[0]["task_id"]
             all_subtasks = supabase.table("task_items").select("is_completed").eq("task_id", task_id).execute()
             if all_subtasks.data:
-                all_done = all(item["is_completed"] for item in all_subtasks.data)
+                all_done = True
+                for item in all_subtasks.data:
+                    if item.get("is_completed") is not True:
+                        all_done = False
                 supabase.table("tasks").update({"is_completed": all_done}).eq("id", task_id).execute()
 
         return {"message": "Subtask updated successfully", "subtask": response.data}
@@ -1203,7 +1290,84 @@ def update_task_status(task_id: str, body: TaskStatusUpdateBody):
 
         supabase.table("task_items").update({"is_completed": body.is_completed}).eq("task_id", task_id).execute()
 
+        supabase.table("schedule_blocks").update({
+            "is_completed": body.is_completed,
+            "status": "completed" if body.is_completed else "scheduled"
+        }).eq("task_id", task_id).execute()
+
         return {"message": "Task status updated successfully", "task": response.data}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+class ScheduleBlockStatusUpdate(BaseModel):
+    is_completed: bool
+
+@app.patch("/api/schedule_blocks/{block_id}", tags=["Timetable"])
+def update_schedule_block_status(block_id: str, body: ScheduleBlockStatusUpdate):
+    try:
+        block_response = supabase.table("schedule_blocks").select("*").eq("id", block_id).execute()
+        if not block_response.data or len(block_response.data) == 0:
+            raise HTTPException(status_code=404, detail="Schedule block not found")
+
+        current_block = block_response.data[0]
+        old_completed = current_block.get("is_completed", False)
+        new_completed = body.is_completed
+
+        now_timestamp = datetime.now(timezone.utc).isoformat()
+        update_data = {
+            "is_completed": new_completed,
+            "status": "completed" if new_completed else "scheduled",
+            "completed_at": now_timestamp if new_completed else None
+        }
+
+        updated_block = supabase.table("schedule_blocks").update(update_data).eq("id", block_id).execute()
+
+        if old_completed != new_completed:
+            subject_id = current_block.get("subject_id")
+            if subject_id:
+                mastery_response = supabase.table("subject_mastery").select("*").eq("subject_id", subject_id).execute()
+                if mastery_response.data and len(mastery_response.data) > 0:
+                    current_mastery = mastery_response.data[0]["mastery_score"]
+                    if new_completed:
+                        new_mastery = current_mastery + 1
+                        if new_mastery > 100:
+                            new_mastery = 100
+                    else:
+                        new_mastery = current_mastery - 1
+                        if new_mastery < 0:
+                            new_mastery = 0
+
+                    supabase.table("subject_mastery").update({
+                        "mastery_score": new_mastery,
+                        "last_updated": now_timestamp
+                    }).eq("subject_id", subject_id).execute()
+
+            subtask_id = current_block.get("subtask_id")
+            task_id = current_block.get("task_id")
+
+            if subtask_id:
+                supabase.table("task_items").update({"is_completed": new_completed}).eq("id", subtask_id).execute()
+                subtask_item_response = supabase.table("task_items").select("task_id").eq("id", subtask_id).execute()
+                if subtask_item_response.data and len(subtask_item_response.data) > 0:
+                    parent_task_id = subtask_item_response.data[0]["task_id"]
+                    siblings = supabase.table("task_items").select("is_completed").eq("task_id", parent_task_id).execute()
+                    if siblings.data and len(siblings.data) > 0:
+                        all_done = True
+                        for sibling in siblings.data:
+                            if sibling.get("is_completed") is not True:
+                                all_done = False
+                        supabase.table("tasks").update({"is_completed": all_done}).eq("id", parent_task_id).execute()
+
+            elif task_id:
+                supabase.table("tasks").update({"is_completed": new_completed}).eq("id", task_id).execute()
+
+        return {
+            "message": "Schedule block status updated successfully",
+            "block": updated_block.data
+        }
+
+    except HTTPException as http_err:
+        raise http_err
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 

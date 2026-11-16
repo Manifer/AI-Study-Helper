@@ -534,6 +534,18 @@ function Subjects() {
                                     onClick={() => setSubject(subjectItem)}
                                     title={isInactive ? `${subjectItem.name} (Not in active timetable schedule)` : subjectItem.name}
                                 >
+                                    {subjectItem.color && (
+                                        <span
+                                            style={{
+                                                display: 'inline-block',
+                                                width: '8px',
+                                                height: '8px',
+                                                borderRadius: '50%',
+                                                backgroundColor: subjectItem.color,
+                                                marginRight: '6px'
+                                            }}
+                                        />
+                                    )}
                                     <span className='subjectPillName'>{subjectItem.name}</span>
                                     {isInactive && (
                                         <span className='pillOffBadge'>(Off)</span>
@@ -560,12 +572,16 @@ function Subjects() {
             </div>
             <div className='subjectBanner'>
                 <div className='bannerLeft'>
-                    <div className='bannerIconTile'>
+                    <div className='bannerIconTile' style={{ backgroundColor: subject?.color || '#164E74' }}>
                         <BookOpen size={26} color="#FFFFFF" strokeWidth={2} />
                     </div>
                     <div className='iconSummaryQuizInfo'>
-                        <h2 className='bannerSubjectName'>{subject?.name || 'Biology'}</h2>
-                        <p className='bannerSubtitle'>{summaries.length} summaries · {quizzes.length} quizzes · Last studied 2 days ago</p>
+                        <h2 className='bannerSubjectName'>{subject ? subject.name : 'No Subjects Yet'}</h2>
+                        <p className='bannerSubtitle'>
+                            {subject 
+                                ? `${summaries.length} summaries · ${quizzes.length} quizzes · Last studied 2 days ago`
+                                : 'Add a subject to get started'}
+                        </p>
                     </div>
                 </div>
                 <div className='bannerRight'>

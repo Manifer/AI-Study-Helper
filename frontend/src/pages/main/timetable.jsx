@@ -14,6 +14,9 @@ function Timetable() {
     const [tasks, setTasks] = useState([]);
     const [subtasks, setSubtasks] = useState([]);
     const [subjects, setSubjects] = useState([]);
+    const [classSessions, setClassSessions] = useState([]);
+    const [scheduleBlocks, setScheduleBlocks] = useState([]);
+    const [weekOffset, setWeekOffset] = useState(0);
     const [taskToDelete, setTaskToDelete] = useState(null);
     const [deleteLoading, setDeleteLoading] = useState(false);
     const [loading, setLoading] = useState(true);
@@ -51,6 +54,8 @@ function Timetable() {
                     }
 
                     setTasks(fetchedTasks);
+                    setClassSessions(data.class_sessions || []);
+                    setScheduleBlocks(data.schedule_blocks || []);
 
                     let extractedSubtasks = data.subtasks || [];
                     if (extractedSubtasks.length === 0) {
@@ -108,6 +113,10 @@ function Timetable() {
             prevSubtasks.map((st) => (st.task_id === taskId ? { ...st, is_completed: nextCompleted } : st))
         );
 
+        setScheduleBlocks((prevBlocks) =>
+            prevBlocks.map((b) => (b.task_id === taskId ? { ...b, is_completed: nextCompleted } : b))
+        );
+
         if (debounceTimersRef.current[taskId]) {
             clearTimeout(debounceTimersRef.current[taskId]);
         }
@@ -150,6 +159,10 @@ function Timetable() {
             return updatedSubtasks;
         });
 
+        setScheduleBlocks((prevBlocks) =>
+            prevBlocks.map((b) => (b.subtask_id === subtaskId ? { ...b, is_completed: nextCompleted } : b))
+        );
+
         if (debounceTimersRef.current[subtaskId]) {
             clearTimeout(debounceTimersRef.current[subtaskId]);
         }
@@ -167,6 +180,73 @@ function Timetable() {
                 });
             } catch (err) {
                 console.error('Error updating subtask:', err);
+            }
+        }, 400);
+    };
+
+    const handleToggleScheduleBlock = (blockId) => {
+        let targetBlock = null;
+        for (let i = 0; i < scheduleBlocks.length; i = i + 1) {
+            if (scheduleBlocks[i].id === blockId) {
+                targetBlock = scheduleBlocks[i];
+                break;
+            }
+        }
+        if (!targetBlock) return;
+
+        const nextCompleted = !targetBlock.is_completed;
+
+        setScheduleBlocks((prevBlocks) =>
+            prevBlocks.map((b) => (b.id === blockId ? { ...b, is_completed: nextCompleted } : b))
+        );
+
+        if (targetBlock.subtask_id) {
+            const targetSubtaskId = targetBlock.subtask_id;
+            let parentTaskId = null;
+
+            setSubtasks((prevSubtasks) => {
+                const updatedSubtasks = prevSubtasks.map((st) => {
+                    if (st.id === targetSubtaskId) {
+                        parentTaskId = st.task_id;
+                        return { ...st, is_completed: nextCompleted };
+                    }
+                    return st;
+                });
+
+                if (parentTaskId) {
+                    const sisterSubtasks = updatedSubtasks.filter((st) => st.task_id === parentTaskId);
+                    const allDone = sisterSubtasks.length > 0 && sisterSubtasks.every((st) => st.is_completed);
+                    setTasks((prevTasks) =>
+                        prevTasks.map((t) => (t.id === parentTaskId ? { ...t, is_completed: allDone } : t))
+                    );
+                }
+
+                return updatedSubtasks;
+            });
+        } else if (targetBlock.task_id) {
+            const targetTaskId = targetBlock.task_id;
+            setTasks((prevTasks) =>
+                prevTasks.map((t) => (t.id === targetTaskId ? { ...t, is_completed: nextCompleted } : t))
+            );
+        }
+
+        if (debounceTimersRef.current[blockId]) {
+            clearTimeout(debounceTimersRef.current[blockId]);
+        }
+
+        debounceTimersRef.current[blockId] = setTimeout(async () => {
+            const token = localStorage.getItem('access_token');
+            try {
+                await fetch(`${API_BASE_URL}/api/schedule_blocks/${blockId}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ is_completed: nextCompleted })
+                });
+            } catch (err) {
+                console.error('Error updating schedule block status:', err);
             }
         }, 400);
     };
@@ -250,6 +330,84 @@ function Timetable() {
         }
     };
 
+    const getWeekDates = (offset) => {
+        const now = new Date();
+        const currentDayOfWeek = now.getDay();
+        const distanceToMonday = currentDayOfWeek === 0 ? -6 : 1 - currentDayOfWeek;
+        const monday = new Date(now);
+        monday.setDate(now.getDate() + distanceToMonday + offset * 7);
+        monday.setHours(0, 0, 0, 0);
+
+        const days = [];
+        const dayNames = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+        for (let i = 0; i < 7; i = i + 1) {
+            const dayDate = new Date(monday);
+            dayDate.setDate(monday.getDate() + i);
+            days.push({
+                weekday: i + 1,
+                name: dayNames[i],
+                dayNum: dayDate.getDate(),
+                month: dayDate.toLocaleString('default', { month: 'short' }),
+                year: dayDate.getFullYear(),
+                isToday: dayDate.toDateString() === now.toDateString(),
+                dateString: dayDate.toDateString()
+            });
+        }
+        return days;
+    };
+
+    const weekDays = getWeekDates(weekOffset);
+    const startDay = weekDays[0];
+    const endDay = weekDays[6];
+    let weekLabel = `${startDay.dayNum} – ${endDay.dayNum} ${startDay.month} ${startDay.year}`;
+    if (startDay.month !== endDay.month) {
+        if (startDay.year !== endDay.year) {
+            weekLabel = `${startDay.dayNum} ${startDay.month} ${startDay.year} – ${endDay.dayNum} ${endDay.month} ${endDay.year}`;
+        } else {
+            weekLabel = `${startDay.dayNum} ${startDay.month} – ${endDay.dayNum} ${endDay.month} ${endDay.year}`;
+        }
+    }
+
+    const now = new Date();
+    const currentHour = now.getHours();
+    const currentMinute = now.getMinutes();
+    const isCurrentTimeVisible = weekOffset === 0 && currentHour >= 8 && currentHour < 18;
+    const currentTimeTopPx = ((currentHour - 8) + currentMinute / 60) * 64;
+
+    const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+
+    const CLASS_SESSION_STYLE = {
+        bg: '#ECE8E1',
+        border: '#D5CEBE',
+        text: '#2C2723',
+        sub: '#6D665D'
+    };
+
+    const displayEvents = (classSessions || []).map((cs) => {
+        const startParts = (cs.start_time || '09:00').split(':');
+        const endParts = (cs.end_time || '10:00').split(':');
+        const startHour = parseInt(startParts[0], 10);
+        const startMin = parseInt(startParts[1] || '0', 10);
+        const endHour = parseInt(endParts[0], 10);
+        const endMin = parseInt(endParts[1] || '0', 10);
+
+        const top = Math.max(0, ((startHour - 8) + startMin / 60) * 64);
+        const duration = Math.max(0.5, (endHour + endMin / 60) - (startHour + startMin / 60));
+        const height = duration * 64 - 4;
+
+        const startFmt = `${startHour}:${startMin < 10 ? '0' : ''}${startMin}`;
+        const endFmt = `${endHour}:${endMin < 10 ? '0' : ''}${endMin}`;
+
+        return {
+            weekday: cs.weekday,
+            title: 'Class',
+            timeText: `${startFmt}–${endFmt}`,
+            subtitle: 'Unavailable (Class Time)',
+            top: top,
+            height: height
+        };
+    });
+
     return (
         <div className="timetablePage">
             <div className="timetableHeader">
@@ -270,17 +428,186 @@ function Timetable() {
                 <div className="timetableLayout">
                 <div className="timetableLeftSection">
                     <div className="weekSwitcher">
-                        <button className="weekSwitchButton" type="button" aria-label="Previous week">
+                        <button
+                            className="weekSwitchButton"
+                            type="button"
+                            aria-label="Previous week"
+                            onClick={() => setWeekOffset((prev) => prev - 1)}
+                        >
                             <ChevronLeft size={18} />
                         </button>
-                        <span className="weekSwitcherText">Date</span>
-                        <button className="weekSwitchButton" type="button" aria-label="Next week">
+                        <span className="weekSwitcherText">{weekLabel}</span>
+                        <button
+                            className="weekSwitchButton"
+                            type="button"
+                            aria-label="Next week"
+                            onClick={() => setWeekOffset((prev) => prev + 1)}
+                        >
                             <ChevronRight size={18} />
                         </button>
                     </div>
 
                     <div className="timetableBox">
-                        <span className="timetableBoxPlaceholder">Timetable grid</span>
+                        <div className="timetableDaysHeader">
+                            <div className="timetableTimeSpacer" />
+                            {weekDays.map((d) => (
+                                <div key={d.weekday} className="timetableDayHeaderCell">
+                                    <span className="timetableDayName">{d.name}</span>
+                                    <span className={d.isToday ? 'timetableDayNumToday' : 'timetableDayNum'}>
+                                        {d.dayNum}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="timetableGridScroll">
+                            <div className="timetableGridBody">
+                                <div className="timetableTimeColumn">
+                                    {HOURS.map((h) => (
+                                        <div key={h} className="timetableTimeLabel">
+                                            {h}:00
+                                        </div>
+                                    ))}
+                                </div>
+
+                                <div className="timetableDaysColumns">
+                                    {weekDays.map((d) => {
+                                        const dayEvents = displayEvents.filter((ev) => ev.weekday === d.weekday);
+                                        const isTodayColumn = d.isToday && isCurrentTimeVisible;
+
+                                        const dayScheduleBlocks = [];
+                                        for (let bIdx = 0; bIdx < scheduleBlocks.length; bIdx = bIdx + 1) {
+                                            const sb = scheduleBlocks[bIdx];
+                                            if (sb.start_time) {
+                                                const sbDate = new Date(sb.start_time);
+                                                if (sbDate.toDateString() === d.dateString) {
+                                                    dayScheduleBlocks.push(sb);
+                                                }
+                                            }
+                                        }
+
+                                        return (
+                                            <div key={d.weekday} className="timetableDayCol">
+                                                {HOURS.map((h) => (
+                                                    <div key={h} className="timetableHourCell" />
+                                                ))}
+
+                                                {isTodayColumn && (
+                                                    <div
+                                                        className="timetableCurrentTimeLine"
+                                                        style={{ top: `${currentTimeTopPx}px` }}
+                                                    >
+                                                        <div className="timetableCurrentTimeDot" />
+                                                    </div>
+                                                )}
+
+                                                {dayEvents.map((ev, evIdx) => {
+                                                    return (
+                                                        <div
+                                                            key={evIdx}
+                                                            className="timetableEventCard"
+                                                            style={{
+                                                                top: `${ev.top}px`,
+                                                                height: `${ev.height}px`,
+                                                                backgroundColor: CLASS_SESSION_STYLE.bg,
+                                                                borderColor: CLASS_SESSION_STYLE.border,
+                                                                color: CLASS_SESSION_STYLE.text
+                                                            }}
+                                                        >
+                                                            <h4 className="timetableEventTitle">{ev.title}</h4>
+                                                            <p className="timetableEventTime">{ev.timeText}</p>
+                                                            {ev.subtitle && (
+                                                                <p className="timetableEventRoom" style={{ color: CLASS_SESSION_STYLE.sub }}>
+                                                                    {ev.subtitle}
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                })}
+
+                                                {dayScheduleBlocks.map((block) => {
+                                                    const blockStart = new Date(block.start_time);
+                                                    const blockEnd = new Date(block.end_time);
+                                                    const startHour = blockStart.getHours();
+                                                    const startMin = blockStart.getMinutes();
+                                                    const endHour = blockEnd.getHours();
+                                                    const endMin = blockEnd.getMinutes();
+
+                                                    const top = Math.max(0, ((startHour - 8) + startMin / 60) * 64);
+                                                    const duration = Math.max(0.5, (endHour + endMin / 60) - (startHour + startMin / 60));
+                                                    const height = Math.max(34, duration * 64 - 4);
+
+                                                    const startFmt = `${startHour}:${startMin < 10 ? '0' : ''}${startMin}`;
+                                                    const endFmt = `${endHour}:${endMin < 10 ? '0' : ''}${endMin}`;
+
+                                                    let blockColor = '#3B82F6';
+                                                    for (let sIdx = 0; sIdx < subjects.length; sIdx = sIdx + 1) {
+                                                        if (subjects[sIdx].id === block.subject_id) {
+                                                            if (subjects[sIdx].color) {
+                                                                blockColor = subjects[sIdx].color;
+                                                            }
+                                                            break;
+                                                        }
+                                                    }
+
+                                                    let sessionLabel = 'Study';
+                                                    if (block.session_type === 'quiz' || block.quiz_id) {
+                                                        sessionLabel = 'Quiz';
+                                                    } else if (block.subtask_id) {
+                                                        sessionLabel = 'Subtask';
+                                                    } else if (block.task_id) {
+                                                        sessionLabel = 'Task';
+                                                    } else if (block.summary_id) {
+                                                        sessionLabel = 'Summary';
+                                                    }
+
+                                                    return (
+                                                        <div
+                                                            key={block.id}
+                                                            className={block.is_completed ? 'timetableBlockCardCompleted' : 'timetableBlockCard'}
+                                                            style={{
+                                                                top: `${top}px`,
+                                                                height: `${height}px`,
+                                                                backgroundColor: `${blockColor}1F`,
+                                                                borderColor: `${blockColor}59`,
+                                                                borderLeftColor: blockColor
+                                                            }}
+                                                        >
+                                                            <div className="timetableBlockHeader">
+                                                                <span
+                                                                    className="timetableBlockTypeBadge"
+                                                                    style={{
+                                                                        backgroundColor: `${blockColor}2E`,
+                                                                        color: blockColor
+                                                                    }}
+                                                                >
+                                                                    {sessionLabel}
+                                                                </span>
+                                                                <button
+                                                                    type="button"
+                                                                    className={block.is_completed ? 'timetableBlockCheckActive' : 'timetableBlockCheck'}
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        handleToggleScheduleBlock(block.id);
+                                                                    }}
+                                                                    aria-label={block.is_completed ? 'Mark incomplete' : 'Mark complete'}
+                                                                >
+                                                                    {block.is_completed && <Check size={10} color="#FFFFFF" strokeWidth={3} />}
+                                                                </button>
+                                                            </div>
+                                                            <h4 className={block.is_completed ? 'timetableBlockTitleCompleted' : 'timetableBlockTitle'}>
+                                                                {block.title}
+                                                            </h4>
+                                                            <p className="timetableBlockTime">{startFmt}–{endFmt}</p>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -310,6 +637,8 @@ function Timetable() {
                                 {sortedTasks.map((task) => {
                                     const taskSubtasks = (subtasks || []).filter((st) => st.task_id === task.id);
                                     const subjectName = task.subject_name || task.subject || '';
+                                    const matchedSubject = subjects.find((s) => s.id === task.subject_id);
+                                    const subjectColor = matchedSubject ? matchedSubject.color : null;
 
                                     return (
                                         <div key={task.id} className="taskCard">
@@ -346,7 +675,18 @@ function Timetable() {
                                             </div>
 
                                             <div className="taskCardTagsRow">
-                                                {subjectName && <span className="taskSubjectTag">{subjectName}</span>}
+                                                {subjectName && (
+                                                    <span
+                                                        className="taskSubjectTag"
+                                                        style={subjectColor ? {
+                                                            backgroundColor: `${subjectColor}1F`,
+                                                            color: subjectColor,
+                                                            borderColor: `${subjectColor}4D`
+                                                        } : {}}
+                                                    >
+                                                        {subjectName}
+                                                    </span>
+                                                )}
                                                 {task.type && <span className="taskTypeTag">{task.type}</span>}
                                                 {task.due_date && (
                                                     <span className="taskDueDateTag">

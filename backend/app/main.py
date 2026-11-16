@@ -513,7 +513,7 @@ def load_subjects(semester_id: str):
                                             "explanation": question.get("explanation", "")
                                         })
 
-                                getAttempts = supabase.table("quiz_attempts").select("*").eq("quiz_id", quiz["id"]).order("created_at", desc=True).execute()
+                                getAttempts = supabase.table("quiz_attempts").select("*").eq("quiz_id", quiz["id"]).execute()
                                 if getAttempts.data:
                                     for attempt in getAttempts.data:
                                         quizAttemptData.append({
@@ -522,7 +522,7 @@ def load_subjects(semester_id: str):
                                             "score": attempt.get("score", 0),
                                             "total_questions": attempt.get("total_questions", 0),
                                             "correct_answers": attempt.get("correct_answers", 0),
-                                            "created_at": attempt.get("created_at", "")
+                                            "completed_at": attempt.get("completed_at", "")
                                         })
 
                 getMastery = supabase.table("subject_mastery").select("*").eq("subject_id", subject["id"]).execute()

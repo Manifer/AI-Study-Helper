@@ -25,6 +25,7 @@ load_dotenv()
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_ANON_KEY")
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+APP_TIMEZONE = timezone(timedelta(hours=8))
 
 app = FastAPI(
     title="AI Study Companion API",
@@ -621,6 +622,7 @@ def add_subject(body: AddSubject):
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))    
 
+
 # ==============================================================================
 # 6. SUMMARY 
 # ==============================================================================
@@ -942,7 +944,7 @@ def calculate_subject_mastery(quizzes: list, attempts: list) -> dict:
 
     decay_multiplier = 1.0
     if latest_attempt_time is not None:
-        current_time = datetime.now(timezone.utc)
+        current_time = datetime.now(APP_TIMEZONE)
         elapsed_seconds = (current_time - latest_attempt_time).total_seconds()
         elapsed_days = max(0.0, elapsed_seconds / 86400.0)
 
@@ -967,7 +969,7 @@ def record_daily_activity(semester_id: str):
     if not semester_id:
         return
     try:
-        today_date = datetime.now(timezone.utc).date()
+        today_date = datetime.now(APP_TIMEZONE).date()
         today_str = today_date.strftime("%Y-%m-%d")
 
         streak_query = supabase.table("streaks").select("*").eq("semester_id", semester_id).execute()
@@ -979,7 +981,7 @@ def record_daily_activity(semester_id: str):
                 "current_count": 1,
                 "longest_count": 1,
                 "last_studied_date": today_str,
-                "updated_at": datetime.now(timezone.utc).isoformat()
+                "updated_at": datetime.now(APP_TIMEZONE).isoformat()
             }).execute()
             return
 
@@ -1028,7 +1030,7 @@ def record_daily_activity(semester_id: str):
             "current_count": new_current,
             "longest_count": new_longest,
             "last_studied_date": today_str,
-            "updated_at": datetime.now(timezone.utc).isoformat()
+            "updated_at": datetime.now(APP_TIMEZONE).isoformat()
         }).eq("id", streak_id).execute()
     except Exception as e:
         print("Error recording daily activity:", e)
@@ -1037,8 +1039,8 @@ def check_and_reset_streak(semester_id: str):
     if not semester_id:
         return
     try:
-        today_date = datetime.now(timezone.utc).date()
-        now_iso = datetime.now(timezone.utc).isoformat()
+        today_date = datetime.now(APP_TIMEZONE).date()
+        now_iso = datetime.now(APP_TIMEZONE).isoformat()
 
         streak_query = supabase.table("streaks").select("*").eq("semester_id", semester_id).execute()
         streak_rows = streak_query.data or []
@@ -1152,13 +1154,13 @@ def submit_quiz_attempt(body: QuizAttemptSubmission, current_user = Depends(get_
         existing_id = existing_mastery_query.data[0]["id"]
         supabase.table("subject_mastery").update({
             "mastery_score": mastery_result["mastery_score"],
-            "last_updated": datetime.now(timezone.utc).isoformat()
+            "last_updated": datetime.now(APP_TIMEZONE).isoformat()
         }).eq("id", existing_id).execute()
     else:
         supabase.table("subject_mastery").insert({
             "subject_id": subject_id,
             "mastery_score": mastery_result["mastery_score"],
-            "last_updated": datetime.now(timezone.utc).isoformat()
+            "last_updated": datetime.now(APP_TIMEZONE).isoformat()
         }).execute()
 
     sub_res = supabase.table("subjects").select("semester_id").eq("id", subject_id).execute()
@@ -1170,6 +1172,7 @@ def submit_quiz_attempt(body: QuizAttemptSubmission, current_user = Depends(get_
         "mastery": mastery_result
     }
 
+
 # ==============================================================================
 # 7. Timetable & Tasks
 # ==============================================================================
@@ -1177,7 +1180,7 @@ def submit_quiz_attempt(body: QuizAttemptSubmission, current_user = Depends(get_
 @app.get("/api/load_timetable", tags=["Timetable"])
 def load_timetable(semester_id: str):
     try:
-        today_dt = datetime.now(timezone.utc)
+        today_dt = datetime.now(APP_TIMEZONE)
         today_date = today_dt.date()
         today_str = today_date.strftime("%Y-%m-%d")
         today_start_iso = f"{today_str}T00:00:00Z"
@@ -1327,7 +1330,7 @@ def generate_schedule_blocks(semester_id: str):
         return []
 
     try:
-        today_dt = datetime.now(timezone.utc)
+        today_dt = datetime.now(APP_TIMEZONE)
         today_date = today_dt.date()
         start_date_str = today_date.strftime("%Y-%m-%d")
         end_date = today_date + timedelta(days=14)
@@ -1830,7 +1833,7 @@ def update_schedule_block_status(block_id: str, body: ScheduleBlockStatusUpdate)
         old_completed = current_block.get("is_completed", False)
         new_completed = body.is_completed
 
-        now_timestamp = datetime.now(timezone.utc).isoformat()
+        now_timestamp = datetime.now(APP_TIMEZONE).isoformat()
         update_data = {
             "is_completed": new_completed,
             "status": "done" if new_completed else "pending",
@@ -1913,7 +1916,7 @@ def daily_check(semester_id: Optional[str] = None, body: Optional[DailyCheckBody
 
         check_and_reset_streak(target_sem_id)
 
-        today_dt = datetime.now(timezone.utc)
+        today_dt = datetime.now(APP_TIMEZONE)
         today_date = today_dt.date()
         today_start_iso = f"{today_date.strftime('%Y-%m-%d')}T00:00:00Z"
 
@@ -1942,6 +1945,7 @@ def daily_check(semester_id: Optional[str] = None, body: Optional[DailyCheckBody
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+
 # ==============================================================================
 # 9. Dashboard
 # ==============================================================================
@@ -1950,7 +1954,7 @@ def daily_check(semester_id: Optional[str] = None, body: Optional[DailyCheckBody
 def get_dashboard(semester_id: str):
     try:
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(APP_TIMEZONE)
         seven_days_ago = now - timedelta(days=7)
 
         semesterData = supabase.table("semesters").select("*").eq("id", semester_id).execute()

@@ -1487,10 +1487,10 @@ Context Data (JSON):
 {json.dumps(prompt_context)}
 
 CRITICAL RULES TO STRICTLY ENFORCE:
-1. 14-Day Advance Window & Workload-Driven Density:
+1. 14-Day Advance Window & Early Scheduling:
 - Schedule events only within {start_date_str} to {end_date_str}.
-- The schedule is strictly workload-driven. DO NOT repeat tasks or quizzes every day just to fill calendar slots. If workload is light, leave empty days empty to give the student breathing room.
-- Schedule subtasks/tasks before their due_date.
+- Prioritize scheduling on the earliest available study days (e.g. utilize earlier days like Monday rather than pushing workload unnecessarily far into the future).
+- Schedule all subtasks/tasks before their due_date.
 
 2. Rest Days:
 - If a date has is_rest_day == true, schedule ZERO study sessions on that day.
@@ -1512,23 +1512,31 @@ CRITICAL RULES TO STRICTLY ENFORCE:
   * NEVER schedule at 00:00, 01:00, 02:00, 03:00, 04:00, 05:00, 06:00, 07:00, 08:00, 09:00, 22:00, 23:00.
   * All times MUST be valid 24-hour HH:MM (e.g. 13:00 for 1 PM, 14:00 for 2 PM, 15:00 for 3 PM, 16:00 for 4 PM, 17:00 for 5 PM, 18:00 for 6 PM). Do NOT write 01:00, 02:00, 03:00 for afternoon times!
 
-6. Single-Subject Focus for Summaries and Quizzes:
-- On any single calendar day, all summary reading sessions and quiz practice sessions MUST belong to the exact same subject.
-- Tasks and subtasks are exempt from this restriction.
+6. Weekly Light Revision & Retrieval Practice (Quizzes & Summaries):
+- For each active subject that has available summaries or quizzes, aim to schedule light weekly revision:
+  * Priority Tier 1 (Highest): Required tasks and subtasks are scheduled first before their due_dates.
+  * Priority Tier 2 (Weekly Quizzes): If remaining study hours allow, schedule 1 quiz per active subject per week (session_type = "quiz"). Quizzes take priority over reading summaries.
+  * Priority Tier 3 (Weekly Summaries): If excess study time remains after Tier 1 and Tier 2, schedule 1 summary review session per active subject per week (session_type = "study").
+- Packed Schedule Rule: If a week is heavily loaded with tasks, drop the 30-minute summary sessions and only include the quick 10-minute quizzes.
+- Light Schedule Rule: If a week has ample free study hours, include both 1 quiz and 1 summary per active subject spread across available study days (including earlier days like Monday).
 
-7. Session Durations:
+7. Single-Subject Focus for Summaries and Quizzes:
+- On any single calendar day, all summary reading sessions and quiz practice sessions MUST belong to the exact same subject.
+- Tasks and subtasks are exempt from this restriction and can be mixed on the same day.
+
+8. Session Durations:
 - Summary reading session: exactly 30 minutes. session_type must be "study".
 - Quiz session: exactly question_count * 2 minutes. session_type must be "quiz".
 - Task or subtask session: 45 to 60 minutes. session_type must be "study".
 
-8. Quiz Prioritization:
+9. Quiz Score Filtering:
 - Prioritize quizzes with 0 attempts or low average scores (< 60%).
-- Never schedule quizzes with 3+ attempts and >= 80% average score.
+- Never schedule any quiz with 3+ attempts and an average score >= 80%.
 
-9. Session Type:
+10. Session Type:
 - session_type must be one of: "study", "quiz", "revision".
 
-10. Title and Output Format:
+11. Title and Output Format:
 - For a subtask: title must be the exact subtask description without adding "Subtask:" prefix. Set task_id and subtask_id.
 - For a task without subtasks: title must be the exact task title. Set task_id.
 - For a summary: title must be the exact summary title without adding "Summary:" prefix. Set summary_id.

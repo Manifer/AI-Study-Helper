@@ -1198,7 +1198,10 @@ def load_timetable(semester_id: str):
 
             last_updated_date = ""
             if updated_at:
-                last_updated_date = str(updated_at)[:10]
+                try:
+                    last_updated_date = datetime.fromisoformat(str(updated_at)).astimezone(APP_TIMEZONE).strftime("%Y-%m-%d")
+                except Exception:
+                    last_updated_date = str(updated_at)[:10]
 
             if last_studied_date != today_str and last_updated_date != today_str:
                 needs_daily_check = True
@@ -1555,8 +1558,7 @@ CRITICAL RULES TO STRICTLY ENFORCE:
 
         ai_data = TimetablePlanResponse.model_validate_json(response.text)
 
-        start_iso = f"{start_date_str}T00:00:00Z"
-        supabase.table("schedule_blocks").delete().eq("semester_id", semester_id).eq("is_completed", False).gte("start_time", start_iso).execute()
+        supabase.table("schedule_blocks").delete().eq("semester_id", semester_id).eq("is_completed", False).execute()
 
         insert_rows = []
         for block in ai_data.schedule_blocks:

@@ -963,6 +963,138 @@ def calculate_subject_mastery(quizzes: list, attempts: list) -> dict:
         "decay_multiplier": round(decay_multiplier, 3)
     }
 
+def record_daily_activity(semester_id: str):
+    if not semester_id:
+        return
+    try:
+        today_date = datetime.now(timezone.utc).date()
+        today_str = today_date.strftime("%Y-%m-%d")
+
+        streak_query = supabase.table("streaks").select("*").eq("semester_id", semester_id).execute()
+        streak_rows = streak_query.data or []
+
+        if len(streak_rows) == 0:
+            supabase.table("streaks").insert({
+                "semester_id": semester_id,
+                "current_count": 1,
+                "longest_count": 1,
+                "last_studied_date": today_str,
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }).execute()
+            return
+
+        streak_record = streak_rows[0]
+        streak_id = streak_record["id"]
+        current_count = streak_record.get("current_count", 0)
+        longest_count = streak_record.get("longest_count", 0)
+        last_studied_date = streak_record.get("last_studied_date")
+
+        if last_studied_date == today_str:
+            return
+
+        if last_studied_date:
+            last_date = datetime.strptime(last_studied_date, "%Y-%m-%d").date()
+            diff_days = (today_date - last_date).days
+
+            if diff_days == 1:
+                new_current = current_count + 1
+            else:
+                days_query = supabase.table("days").select("weekday, is_rest_day").eq("semester_id", semester_id).execute()
+                rest_weekdays = []
+                for d in (days_query.data or []):
+                    if d.get("is_rest_day") is True:
+                        rest_weekdays.append(d.get("weekday"))
+
+                all_missed_were_rest = True
+                for i in range(1, diff_days):
+                    inter_date = last_date + timedelta(days=i)
+                    inter_weekday = inter_date.isoweekday()
+                    if inter_weekday not in rest_weekdays:
+                        all_missed_were_rest = False
+                        break
+
+                if all_missed_were_rest:
+                    new_current = current_count + 1
+                else:
+                    new_current = 1
+        else:
+            new_current = 1
+
+        new_longest = longest_count
+        if new_current > new_longest:
+            new_longest = new_current
+
+        supabase.table("streaks").update({
+            "current_count": new_current,
+            "longest_count": new_longest,
+            "last_studied_date": today_str,
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }).eq("id", streak_id).execute()
+    except Exception as e:
+        print("Error recording daily activity:", e)
+
+def check_and_reset_streak(semester_id: str):
+    if not semester_id:
+        return
+    try:
+        today_date = datetime.now(timezone.utc).date()
+        now_iso = datetime.now(timezone.utc).isoformat()
+
+        streak_query = supabase.table("streaks").select("*").eq("semester_id", semester_id).execute()
+        streak_rows = streak_query.data or []
+        if len(streak_rows) == 0:
+            supabase.table("streaks").insert({
+                "semester_id": semester_id,
+                "current_count": 0,
+                "longest_count": 0,
+                "last_studied_date": None,
+                "updated_at": now_iso
+            }).execute()
+            return
+
+        streak_record = streak_rows[0]
+        streak_id = streak_record["id"]
+        last_studied_date = streak_record.get("last_studied_date")
+        if not last_studied_date:
+            supabase.table("streaks").update({
+                "updated_at": now_iso
+            }).eq("id", streak_id).execute()
+            return
+
+        last_date = datetime.strptime(last_studied_date, "%Y-%m-%d").date()
+        diff_days = (today_date - last_date).days
+
+        if diff_days > 1:
+            days_query = supabase.table("days").select("weekday, is_rest_day").eq("semester_id", semester_id).execute()
+            rest_weekdays = []
+            for d in (days_query.data or []):
+                if d.get("is_rest_day") is True:
+                    rest_weekdays.append(d.get("weekday"))
+
+            had_missed_study_day = False
+            for i in range(1, diff_days):
+                check_date = last_date + timedelta(days=i)
+                check_weekday = check_date.isoweekday()
+                if check_weekday not in rest_weekdays:
+                    had_missed_study_day = True
+                    break
+
+            if had_missed_study_day:
+                supabase.table("streaks").update({
+                    "current_count": 0,
+                    "updated_at": now_iso
+                }).eq("id", streak_id).execute()
+            else:
+                supabase.table("streaks").update({
+                    "updated_at": now_iso
+                }).eq("id", streak_id).execute()
+        else:
+            supabase.table("streaks").update({
+                "updated_at": now_iso
+            }).eq("id", streak_id).execute()
+    except Exception as e:
+        print("Error checking streak reset:", e)
+
 class QuizAttemptSubmission(BaseModel):
     quiz_id: str
     subject_id: Optional[str] = None
@@ -1029,6 +1161,10 @@ def submit_quiz_attempt(body: QuizAttemptSubmission, current_user = Depends(get_
             "last_updated": datetime.now(timezone.utc).isoformat()
         }).execute()
 
+    sub_res = supabase.table("subjects").select("semester_id").eq("id", subject_id).execute()
+    if sub_res.data and len(sub_res.data) > 0:
+        record_daily_activity(sub_res.data[0]["semester_id"])
+
     return {
         "attempt": new_attempt,
         "mastery": mastery_result
@@ -1041,6 +1177,50 @@ def submit_quiz_attempt(body: QuizAttemptSubmission, current_user = Depends(get_
 @app.get("/api/load_timetable", tags=["Timetable"])
 def load_timetable(semester_id: str):
     try:
+        today_dt = datetime.now(timezone.utc)
+        today_date = today_dt.date()
+        today_str = today_date.strftime("%Y-%m-%d")
+        today_start_iso = f"{today_str}T00:00:00Z"
+
+        streak_query = supabase.table("streaks").select("*").eq("semester_id", semester_id).execute()
+        streak_rows = streak_query.data or []
+
+        needs_daily_check = False
+        if len(streak_rows) == 0:
+            needs_daily_check = True
+        else:
+            streak_rec = streak_rows[0]
+            last_studied_date = streak_rec.get("last_studied_date")
+            updated_at = streak_rec.get("updated_at")
+
+            last_updated_date = ""
+            if updated_at:
+                last_updated_date = str(updated_at)[:10]
+
+            if last_studied_date != today_str and last_updated_date != today_str:
+                needs_daily_check = True
+
+        if needs_daily_check:
+            try:
+                check_and_reset_streak(semester_id)
+                generate_schedule_blocks(semester_id)
+            except Exception as e:
+                print("Daily check error:", e)
+        else:
+            try:
+                future_blocks = (
+                    supabase.table("schedule_blocks")
+                    .select("id", count="exact", head=True)
+                    .eq("semester_id", semester_id)
+                    .gte("start_time", today_start_iso)
+                    .execute()
+                )
+                blocks_count = future_blocks.count if future_blocks.count is not None else 0
+                if blocks_count == 0:
+                    generate_schedule_blocks(semester_id)
+            except Exception as e:
+                print("Check future blocks error:", e)
+
         task_response = supabase.table("tasks").select("*").eq("semester_id", semester_id).execute()
 
         taskData = []
@@ -1111,7 +1291,7 @@ def load_timetable(semester_id: str):
                     "title": block.get("title", ""),
                     "start_time": block.get("start_time"),
                     "end_time": block.get("end_time"),
-                    "status": block.get("status", "scheduled"),
+                    "status": block.get("status", "pending"),
                     "is_completed": block.get("is_completed", False),
                     "completed_at": block.get("completed_at")
                 })
@@ -1125,6 +1305,273 @@ def load_timetable(semester_id: str):
 
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+class ScheduledBlockPlanItem(BaseModel):
+    subject_id: str
+    task_id: Optional[str] = None
+    subtask_id: Optional[str] = None
+    summary_id: Optional[str] = None
+    quiz_id: Optional[str] = None
+    session_type: str
+    title: str
+    date: str
+    start_time: str
+    end_time: str
+
+class TimetablePlanResponse(BaseModel):
+    schedule_blocks: List[ScheduledBlockPlanItem]
+
+def generate_schedule_blocks(semester_id: str):
+    gemini_api_key = os.getenv("GEMINI_API_KEY")
+    if not gemini_api_key:
+        return []
+
+    try:
+        today_dt = datetime.now(timezone.utc)
+        today_date = today_dt.date()
+        start_date_str = today_date.strftime("%Y-%m-%d")
+        end_date = today_date + timedelta(days=14)
+        end_date_str = end_date.strftime("%Y-%m-%d")
+
+        subjects_query = supabase.table("subjects").select("*").eq("semester_id", semester_id).eq("is_active_in_schedule", True).execute()
+        active_subjects = subjects_query.data or []
+        if len(active_subjects) == 0:
+            return []
+
+        active_subject_ids = []
+        for s in active_subjects:
+            active_subject_ids.append(s["id"])
+
+        days_query = supabase.table("days").select("*").eq("semester_id", semester_id).order("weekday").execute()
+        days_data = days_query.data or []
+
+        class_query = supabase.table("class_sessions").select("*").eq("semester_id", semester_id).execute()
+        class_data = class_query.data or []
+
+        mastery_query = supabase.table("subject_mastery").select("*").in_("subject_id", active_subject_ids).execute()
+        mastery_map = {}
+        for m in (mastery_query.data or []):
+            mastery_map[m["subject_id"]] = m.get("mastery_score", 0)
+
+        tasks_query = supabase.table("tasks").select("*").eq("semester_id", semester_id).eq("is_completed", False).execute()
+        tasks_data = tasks_query.data or []
+
+        tasks_for_prompt = []
+        for t in tasks_data:
+            t_id = t["id"]
+            subtasks_query = supabase.table("task_items").select("*").eq("task_id", t_id).eq("is_completed", False).execute()
+            subtask_list = subtasks_query.data or []
+            subtask_items = []
+            for st in subtask_list:
+                subtask_items.append({
+                    "id": st["id"],
+                    "description": st["description"]
+                })
+            tasks_for_prompt.append({
+                "task_id": t["id"],
+                "subject_id": t["subject_id"],
+                "title": t["title"],
+                "due_date": t.get("due_date"),
+                "subtasks": subtask_items
+            })
+
+        summaries_query = supabase.table("summaries").select("id, subject_id, title").in_("subject_id", active_subject_ids).execute()
+        summaries_data = summaries_query.data or []
+        summary_ids = []
+        for s in summaries_data:
+            summary_ids.append(s["id"])
+
+        quizzes_for_prompt = []
+        if len(summary_ids) > 0:
+            quizzes_query = supabase.table("quizzes").select("id, summary_id, title").in_("summary_id", summary_ids).execute()
+            for q in (quizzes_query.data or []):
+                q_id = q["id"]
+                q_count_res = supabase.table("quiz_questions").select("id", count="exact", head=True).eq("quiz_id", q_id).execute()
+                q_count = q_count_res.count if q_count_res.count is not None and q_count_res.count > 0 else 5
+
+                attempts_res = supabase.table("quiz_attempts").select("score").eq("quiz_id", q_id).execute()
+                attempts = attempts_res.data or []
+                attempt_count = len(attempts)
+
+                total_score = 0.0
+                for att in attempts:
+                    total_score = total_score + float(att.get("score", 0))
+                avg_score = 0.0
+                if attempt_count > 0:
+                    avg_score = round(total_score / attempt_count, 1)
+
+                if attempt_count >= 3 and avg_score >= 80.0:
+                    continue
+
+                q_subject_id = None
+                for s in summaries_data:
+                    if s["id"] == q["summary_id"]:
+                        q_subject_id = s["subject_id"]
+                        break
+
+                if q_subject_id:
+                    quizzes_for_prompt.append({
+                        "quiz_id": q["id"],
+                        "summary_id": q["summary_id"],
+                        "subject_id": q_subject_id,
+                        "title": q["title"],
+                        "question_count": q_count,
+                        "attempt_count": attempt_count,
+                        "average_score": avg_score,
+                        "recommended_duration_minutes": q_count * 2
+                    })
+
+        if len(tasks_for_prompt) == 0 and len(summaries_data) == 0 and len(quizzes_for_prompt) == 0:
+            return []
+
+        calendar_days = []
+        for i in range(15):
+            day_date = today_date + timedelta(days=i)
+            date_str = day_date.strftime("%Y-%m-%d")
+            weekday_num = day_date.isoweekday()
+
+            is_rest = False
+            target_hours = 2.0
+            for d in days_data:
+                if d.get("weekday") == weekday_num:
+                    is_rest = d.get("is_rest_day", False)
+                    target_hours = float(d.get("target_study_hours", 2.0))
+                    break
+
+            blocked_classes = []
+            for cs in class_data:
+                if cs.get("weekday") == weekday_num:
+                    st = cs.get("start_time", "")[:5]
+                    et = cs.get("end_time", "")[:5]
+                    blocked_classes.append({"start_time": st, "end_time": et})
+
+            calendar_days.append({
+                "date": date_str,
+                "weekday": weekday_num,
+                "is_rest_day": is_rest,
+                "target_study_hours": target_hours,
+                "blocked_class_times": blocked_classes
+            })
+
+        subjects_payload = []
+        for s in active_subjects:
+            subjects_payload.append({
+                "id": s["id"],
+                "name": s["name"],
+                "mastery_score": mastery_map.get(s["id"], 0)
+            })
+
+        import json
+        prompt_context = {
+            "planning_window_start": start_date_str,
+            "planning_window_end": end_date_str,
+            "calendar_days": calendar_days,
+            "active_subjects": subjects_payload,
+            "uncompleted_tasks": tasks_for_prompt,
+            "available_summaries": summaries_data,
+            "prioritized_quizzes": quizzes_for_prompt
+        }
+
+        prompt_str = f"""You are an expert AI academic schedule planner designed specifically for at-risk students.
+Generate a realistic, stress-free 14-day study timetable based strictly on the provided student workload and calendar constraints.
+
+Context Data (JSON):
+{json.dumps(prompt_context)}
+
+CRITICAL RULES TO STRICTLY ENFORCE:
+1. 14-Day Advance Window & Workload-Driven Density:
+- Schedule events only within {start_date_str} to {end_date_str}.
+- The schedule is strictly workload-driven. DO NOT repeat tasks or quizzes every day just to fill calendar slots. If workload is light, leave empty days empty to give the student breathing room.
+- Schedule subtasks/tasks before their due_date.
+
+2. Rest Days:
+- If a date has is_rest_day == true, schedule ZERO study sessions on that day.
+
+3. Blocked Class Times:
+- Never overlap any study session with blocked_class_times.
+
+4. Buffer Breaks and No Cramming:
+- Leave at least 15 to 30 minutes of free break time between sessions, and between university classes.
+- Never schedule more than 60 minutes continuously for a single block.
+- Total scheduled study hours on any day must not exceed that day's target_study_hours.
+
+5. Single-Subject Focus for Summaries and Quizzes:
+- On any single calendar day, all summary reading sessions and quiz practice sessions MUST belong to the exact same subject.
+- Tasks and subtasks are exempt from this restriction.
+
+6. Session Durations:
+- Summary reading session: exactly 30 minutes. session_type must be "study".
+- Quiz session: exactly question_count * 2 minutes. session_type must be "quiz".
+- Task or subtask session: 45 to 60 minutes. session_type must be "study".
+
+7. Quiz Prioritization:
+- Prioritize quizzes with 0 attempts or low average scores (< 60%).
+- Never schedule quizzes with 3+ attempts and >= 80% average score.
+
+8. Session Type:
+- session_type must be one of: "study", "quiz", "revision".
+
+9. Output Format:
+- Return a JSON object matching the required schema with a list of schedule_blocks.
+- Use 24-hour time "HH:MM" for start_time and end_time (e.g. "09:00", "09:30").
+- Provide subject_id, task_id (if subtask or task), subtask_id (if subtask), summary_id (if summary), quiz_id (if quiz), and a descriptive title."""
+
+        client = genai.Client(api_key=gemini_api_key)
+        response = client.models.generate_content(
+            model="gemini-3.5-flash",
+            contents=prompt_str,
+            config={
+                "response_mime_type": "application/json",
+                "response_schema": TimetablePlanResponse
+            }
+        )
+
+        ai_data = TimetablePlanResponse.model_validate_json(response.text)
+
+        start_iso = f"{start_date_str}T00:00:00Z"
+        supabase.table("schedule_blocks").delete().eq("semester_id", semester_id).eq("is_completed", False).gte("start_time", start_iso).execute()
+
+        insert_rows = []
+        for block in ai_data.schedule_blocks:
+            if not block.date or not block.start_time or not block.end_time:
+                continue
+            st_clean = block.start_time.strip()
+            et_clean = block.end_time.strip()
+            if len(st_clean) == 5:
+                st_clean = st_clean + ":00"
+            if len(et_clean) == 5:
+                et_clean = et_clean + ":00"
+
+            st_iso = f"{block.date}T{st_clean}Z"
+            et_iso = f"{block.date}T{et_clean}Z"
+
+            valid_type = "study"
+            if block.session_type in ["study", "quiz", "revision"]:
+                valid_type = block.session_type
+
+            row = {
+                "semester_id": semester_id,
+                "subject_id": block.subject_id,
+                "task_id": block.task_id if block.task_id else None,
+                "subtask_id": block.subtask_id if block.subtask_id else None,
+                "summary_id": block.summary_id if block.summary_id else None,
+                "quiz_id": block.quiz_id if block.quiz_id else None,
+                "session_type": valid_type,
+                "title": block.title,
+                "start_time": st_iso,
+                "end_time": et_iso,
+                "status": "pending",
+                "is_completed": False
+            }
+            insert_rows.append(row)
+
+        if len(insert_rows) > 0:
+            insert_res = supabase.table("schedule_blocks").insert(insert_rows).execute()
+            return insert_res.data
+        return []
+    except Exception as e:
+        print("Error in generate_schedule_blocks:", e)
+        return []
 
 class TaskCreateBody(BaseModel):
     semester_id: str
@@ -1178,6 +1625,8 @@ def addTask(body: TaskCreateBody):
             if subtask_rows:
                 insertSubTask = supabase.table("task_items").insert(subtask_rows).execute()
                 subtask_data = insertSubTask.data
+
+        generate_schedule_blocks(body.semester_id)
 
         return {"message": "Task created successfully", "task": insertTask.data, "subtasks": subtask_data}
     except Exception as e:
@@ -1237,6 +1686,7 @@ def edit_task(body: TaskEditBody):
 @app.delete("/api/delete_task/{task_id}", tags=["Tasks"])
 def delete_task(task_id: str):
     try:
+        supabase.table("schedule_blocks").delete().eq("task_id", task_id).execute()
         supabase.table("task_items").delete().eq("task_id", task_id).execute()
         supabase.table("tasks").delete().eq("id", task_id).execute()
         return {"message": "Task deleted successfully"}
@@ -1258,7 +1708,7 @@ def update_subtask(subtask_id: str, body: SubtaskUpdateBody):
 
         supabase.table("schedule_blocks").update({
             "is_completed": body.is_completed,
-            "status": "completed" if body.is_completed else "scheduled"
+            "status": "done" if body.is_completed else "pending"
         }).eq("subtask_id", subtask_id).execute()
 
         if response.data and len(response.data) > 0:
@@ -1270,6 +1720,11 @@ def update_subtask(subtask_id: str, body: SubtaskUpdateBody):
                     if item.get("is_completed") is not True:
                         all_done = False
                 supabase.table("tasks").update({"is_completed": all_done}).eq("id", task_id).execute()
+
+            if body.is_completed:
+                task_parent_res = supabase.table("tasks").select("semester_id").eq("id", task_id).execute()
+                if task_parent_res.data and len(task_parent_res.data) > 0:
+                    record_daily_activity(task_parent_res.data[0]["semester_id"])
 
         return {"message": "Subtask updated successfully", "subtask": response.data}
     except Exception as e:
@@ -1292,8 +1747,13 @@ def update_task_status(task_id: str, body: TaskStatusUpdateBody):
 
         supabase.table("schedule_blocks").update({
             "is_completed": body.is_completed,
-            "status": "completed" if body.is_completed else "scheduled"
+            "status": "done" if body.is_completed else "pending"
         }).eq("task_id", task_id).execute()
+
+        if body.is_completed:
+            t_query = supabase.table("tasks").select("semester_id").eq("id", task_id).execute()
+            if t_query.data and len(t_query.data) > 0:
+                record_daily_activity(t_query.data[0]["semester_id"])
 
         return {"message": "Task status updated successfully", "task": response.data}
     except Exception as e:
@@ -1316,13 +1776,18 @@ def update_schedule_block_status(block_id: str, body: ScheduleBlockStatusUpdate)
         now_timestamp = datetime.now(timezone.utc).isoformat()
         update_data = {
             "is_completed": new_completed,
-            "status": "completed" if new_completed else "scheduled",
+            "status": "done" if new_completed else "pending",
             "completed_at": now_timestamp if new_completed else None
         }
 
         updated_block = supabase.table("schedule_blocks").update(update_data).eq("id", block_id).execute()
 
         if old_completed != new_completed:
+            if new_completed:
+                sem_id = current_block.get("semester_id")
+                if sem_id:
+                    record_daily_activity(sem_id)
+
             subject_id = current_block.get("subject_id")
             if subject_id:
                 mastery_response = supabase.table("subject_mastery").select("*").eq("subject_id", subject_id).execute()
@@ -1368,6 +1833,55 @@ def update_schedule_block_status(block_id: str, body: ScheduleBlockStatusUpdate)
 
     except HTTPException as http_err:
         raise http_err
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+class DailyCheckBody(BaseModel):
+    semester_id: Optional[str] = None
+    force_generate: Optional[bool] = False
+
+@app.post("/api/daily_check", tags=["Timetable"])
+def daily_check(semester_id: Optional[str] = None, body: Optional[DailyCheckBody] = None):
+    try:
+        target_sem_id = semester_id
+        target_force = False
+        if body:
+            if body.semester_id:
+                target_sem_id = body.semester_id
+            if body.force_generate is not None:
+                target_force = body.force_generate
+
+        if not target_sem_id:
+            raise HTTPException(status_code=400, detail="semester_id is required")
+
+        check_and_reset_streak(target_sem_id)
+
+        today_dt = datetime.now(timezone.utc)
+        today_date = today_dt.date()
+        today_start_iso = f"{today_date.strftime('%Y-%m-%d')}T00:00:00Z"
+
+        future_blocks = (
+            supabase.table("schedule_blocks")
+            .select("id", count="exact", head=True)
+            .eq("semester_id", target_sem_id)
+            .gte("start_time", today_start_iso)
+            .execute()
+        )
+
+        blocks_count = future_blocks.count if future_blocks.count is not None else 0
+
+        generated_blocks = []
+        if blocks_count == 0 or target_force:
+            generated_blocks = generate_schedule_blocks(target_sem_id)
+
+        streak_query = supabase.table("streaks").select("*").eq("semester_id", target_sem_id).execute()
+        current_streak = streak_query.data[0] if streak_query.data else None
+
+        return {
+            "message": "Daily check completed",
+            "streak": current_streak,
+            "generated_blocks_count": len(generated_blocks)
+        }
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 

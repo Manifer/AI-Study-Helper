@@ -23,63 +23,63 @@ function Timetable() {
     const debounceTimersRef = useRef({});
     const gridScrollRef = useRef(null);
 
-    useEffect(() => {
-        async function loadTimetableData(semesterId) {
-            if (!semesterId) {
-                return;
-            }
-            setLoading(true);
-            try {
-                const token = localStorage.getItem('access_token');
-                const headers = { 
-                    "Content-Type": "application/json",
-                    "Authorization": `Bearer ${token}`
-                };
+    const loadTimetableData = async (semesterId) => {
+        if (!semesterId) {
+            return;
+        }
+        setLoading(true);
+        try {
+            const token = localStorage.getItem('access_token');
+            const headers = { 
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${token}`
+            };
 
-                const response = await fetch(`${API_BASE_URL}/api/load_timetable?semester_id=${semesterId}`, {
-                    method: "GET",
-                    headers: headers
-                });
+            const response = await fetch(`${API_BASE_URL}/api/load_timetable?semester_id=${semesterId}`, {
+                method: "GET",
+                headers: headers
+            });
 
-                if (response.ok) {
-                    const data = await response.json();
-                    let fetchedTasks = [];
-                    let fetchedSubjects = [];
+            if (response.ok) {
+                const data = await response.json();
+                let fetchedTasks = [];
+                let fetchedSubjects = [];
 
-                    if (Array.isArray(data)) {
-                        fetchedTasks = data[0] || [];
-                        fetchedSubjects = data[1] || [];
-                    } else {
-                        fetchedTasks = data.tasks || [];
-                        fetchedSubjects = data.subjects || [];
-                    }
+                if (Array.isArray(data)) {
+                    fetchedTasks = data[0] || [];
+                    fetchedSubjects = data[1] || [];
+                } else {
+                    fetchedTasks = data.tasks || [];
+                    fetchedSubjects = data.subjects || [];
+                }
 
-                    setTasks(fetchedTasks);
-                    setClassSessions(data.class_sessions || []);
-                    setScheduleBlocks(data.schedule_blocks || []);
+                setTasks(fetchedTasks);
+                setClassSessions(data.class_sessions || []);
+                setScheduleBlocks(data.schedule_blocks || []);
 
-                    let extractedSubtasks = data.subtasks || [];
-                    if (extractedSubtasks.length === 0) {
-                        extractedSubtasks = [];
-                        for (let i = 0; i < fetchedTasks.length; i = i + 1) {
-                            const taskItem = fetchedTasks[i];
-                            if (taskItem.subtasks && Array.isArray(taskItem.subtasks)) {
-                                for (let j = 0; j < taskItem.subtasks.length; j = j + 1) {
-                                    extractedSubtasks.push(taskItem.subtasks[j]);
-                                }
+                let extractedSubtasks = data.subtasks || [];
+                if (extractedSubtasks.length === 0) {
+                    extractedSubtasks = [];
+                    for (let i = 0; i < fetchedTasks.length; i = i + 1) {
+                        const taskItem = fetchedTasks[i];
+                        if (taskItem.subtasks && Array.isArray(taskItem.subtasks)) {
+                            for (let j = 0; j < taskItem.subtasks.length; j = j + 1) {
+                                extractedSubtasks.push(taskItem.subtasks[j]);
                             }
                         }
                     }
-                    setSubtasks(extractedSubtasks);
-                    setSubjects(fetchedSubjects);
                 }
-            } catch (err) {
-                console.error(err);
-            } finally {
-                setLoading(false);
+                setSubtasks(extractedSubtasks);
+                setSubjects(fetchedSubjects);
             }
+        } catch (err) {
+            console.error(err);
+        } finally {
+            setLoading(false);
         }
+    };
 
+    useEffect(() => {
         const activeSemesterId = localStorage.getItem('activeSemesterId');
         if (activeSemesterId) {
             loadTimetableData(activeSemesterId);
@@ -297,6 +297,7 @@ function Timetable() {
             if (response.ok) {
                 setTasks((prev) => prev.filter((t) => t.id !== taskToDelete));
                 setSubtasks((prev) => prev.filter((st) => st.task_id !== taskToDelete));
+                setScheduleBlocks((prev) => prev.filter((b) => b.task_id !== taskToDelete));
                 setTaskToDelete(null);
             } else {
                 const errorData = await response.json();
@@ -335,6 +336,11 @@ function Timetable() {
 
         if (newSubtasks && newSubtasks.length > 0) {
             setSubtasks((prev) => [...prev, ...newSubtasks]);
+        }
+
+        const currentSemesterId = localStorage.getItem('activeSemesterId');
+        if (currentSemesterId) {
+            loadTimetableData(currentSemesterId);
         }
     };
 

@@ -268,9 +268,53 @@
     background-color: #111111;
     color: #FFFFFF;
     cursor: pointer;
-    transition: background-color 0.15s ease;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
 }
 
-.addTaskSubmitButton:hover {
+.addTaskSubmitButton:hover:not(:disabled) {
     background-color: #333333;
+}
+
+.addTaskSubmitButton:disabled {
+    opacity: 0.75;
+    cursor: not-allowed;
+}
+
+.addTaskCloseButton:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.addTaskFormInput:disabled,
+.addTaskFormSelect:disabled,
+.addSubtaskInput:disabled {
+    background-color: #F8FAFC;
+    color: #64748B;
+    cursor: not-allowed;
+}
+
+.addSubtaskButton:disabled,
+.addRemoveSubtaskButton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.addTaskLoadingWrapper {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.addTaskSpinner {
+    animation: addTaskSpin 0.9s linear infinite;
+}
+
+@keyframes addTaskSpin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
 }

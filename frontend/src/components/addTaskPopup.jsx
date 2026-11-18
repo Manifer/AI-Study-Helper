@@ -1,6 +1,6 @@
 import { API_BASE_URL } from '../lib/api';
 import { useState, useEffect } from 'react';
-import { X } from 'lucide-react';
+import { X, Loader2 } from 'lucide-react';
 import '../styles/components/addTaskPopup.css';
 
 function AddTaskPopup({ onClose, existingTasks = [], subjects = [], onAddTask }) {
@@ -9,6 +9,7 @@ function AddTaskPopup({ onClose, existingTasks = [], subjects = [], onAddTask })
     const [type, setType] = useState('Assignment');
     const [dueDate, setDueDate] = useState('');
     const [subtasks, setSubtasks] = useState([]);
+    const [loading, setLoading] = useState(false);
 
     useEffect(() => {
         if (!subject && subjects.length > 0) {
@@ -32,6 +33,10 @@ function AddTaskPopup({ onClose, existingTasks = [], subjects = [], onAddTask })
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+
+        if (loading) {
+            return;
+        }
 
         if (!title.trim()) {
             alert('Please enter a task name.');
@@ -73,6 +78,8 @@ function AddTaskPopup({ onClose, existingTasks = [], subjects = [], onAddTask })
             subtasks: subtasks
         };
 
+        setLoading(true);
+
         try {
             const response = await fetch(`${API_BASE_URL}/api/add_task`, {
                 method: 'POST',
@@ -86,7 +93,7 @@ function AddTaskPopup({ onClose, existingTasks = [], subjects = [], onAddTask })
             if (response.ok) {
                 const data = await response.json();
                 if (onAddTask && data.task && data.task[0]) {
-                    onAddTask(data.task[0], data.subtasks || []);
+                    await onAddTask(data.task[0], data.subtasks || []);
                 }
                 if (onClose) {
                     onClose();
@@ -94,15 +101,17 @@ function AddTaskPopup({ onClose, existingTasks = [], subjects = [], onAddTask })
             } else {
                 const errorData = await response.json();
                 alert(`Error: ${errorData.detail || 'Failed to add task'}`);
+                setLoading(false);
             }
         } catch (err) {
             console.error('Network error creating task:', err);
             alert('Could not connect to the server.');
+            setLoading(false);
         }
     };
 
     return (
-        <div className="addTaskModalBackdrop" onClick={onClose}>
+        <div className="addTaskModalBackdrop" onClick={loading ? undefined : onClose}>
             <div
                 className="addTaskCard"
                 onClick={(e) => e.stopPropagation()}
@@ -114,7 +123,8 @@ function AddTaskPopup({ onClose, existingTasks = [], subjects = [], onAddTask })
                     <button
                         className="addTaskCloseButton"
                         type="button"
-                        onClick={onClose}
+                        onClick={loading ? undefined : onClose}
+                        disabled={loading}
                         aria-label="Close modal"
                     >
                         <X size={20} />
@@ -132,6 +142,7 @@ function AddTaskPopup({ onClose, existingTasks = [], subjects = [], onAddTask })
                             type="text"
                             placeholder="Task name"
                             value={title}
+                            disabled={loading}
                             onChange={(e) => setTitle(e.target.value)}
                         />
                     </div>
@@ -145,6 +156,7 @@ function AddTaskPopup({ onClose, existingTasks = [], subjects = [], onAddTask })
                                 id="add-task-subject"
                                 className="addTaskFormSelect"
                                 value={subject}
+                                disabled={loading}
                                 onChange={(e) => setSubject(e.target.value)}
                             >
                                 {subjects.map((sub) => (
@@ -163,6 +175,7 @@ function AddTaskPopup({ onClose, existingTasks = [], subjects = [], onAddTask })
                                 id="add-task-type"
                                 className="addTaskFormSelect"
                                 value={type}
+                                disabled={loading}
                                 onChange={(e) => setType(e.target.value)}
                             >
                                 <option value="Assignment">Assignment</option>
@@ -181,6 +194,7 @@ function AddTaskPopup({ onClose, existingTasks = [], subjects = [], onAddTask })
                             className="addTaskFormInput"
                             type="date"
                             value={dueDate}
+                            disabled={loading}
                             onChange={(e) => setDueDate(e.target.value)}
                         />
                     </div>
@@ -195,6 +209,7 @@ function AddTaskPopup({ onClose, existingTasks = [], subjects = [], onAddTask })
                                         type="text"
                                         placeholder="e.g. Read chapters 4 to 6"
                                         value={st.text}
+                                        disabled={loading}
                                         onChange={(e) =>
                                             handleSubtaskChange(st.id, e.target.value)
                                         }
@@ -203,6 +218,7 @@ function AddTaskPopup({ onClose, existingTasks = [], subjects = [], onAddTask })
                                         className="addRemoveSubtaskButton"
                                         type="button"
                                         onClick={() => handleRemoveSubtask(st.id)}
+                                        disabled={loading}
                                         aria-label="Remove sub-task"
                                     >
                                         <X size={16} />
@@ -215,14 +231,22 @@ function AddTaskPopup({ onClose, existingTasks = [], subjects = [], onAddTask })
                             className="addSubtaskButton"
                             type="button"
                             onClick={handleAddSubtask}
+                            disabled={loading}
                         >
                             + Add sub-task
                         </button>
                     </div>
 
                     <div className="addTaskModalFooter">
-                        <button className="addTaskSubmitButton" type="submit">
-                            Add task
+                        <button className="addTaskSubmitButton" type="submit" disabled={loading}>
+                            {loading ? (
+                                <span className="addTaskLoadingWrapper">
+                                    <Loader2 size={16} className="addTaskSpinner" />
+                                    <span>Adding task...</span>
+                                </span>
+                            ) : (
+                                'Add task'
+                            )}
                         </button>
                     </div>
                 </form>

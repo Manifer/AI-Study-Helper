@@ -2,7 +2,6 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
-    padding-left: 10px;
     height: 100%;
     box-sizing: border-box;
     font-family: Georgia, 'Times New Roman', Times, serif;
@@ -15,6 +14,50 @@
     align-items: center;
     width: 100%;
     flex-shrink: 0;
+}
+
+.timetableHeaderLeft {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.timetableAiGeneratingBadge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background-color: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    color: #1D4ED8;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    animation: timetableAiPulse 1.5s ease-in-out infinite;
+}
+
+.timetableAiSpinner {
+    color: #2563EB;
+    animation: timetableAiSpin 1.8s linear infinite;
+}
+
+@keyframes timetableAiSpin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes timetableAiPulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.75;
+    }
 }
 
 .timetableTitle {
@@ -42,22 +85,70 @@
 }
 
 .timetableLeftSection {
-    flex: 0 0 calc(70% - 12px);
-    max-width: calc(70% - 12px);
+    flex: 0 0 calc(67% - 12px);
+    max-width: calc(67% - 12px);
     display: flex;
     flex-direction: column;
     gap: 14px;
     height: 100%;
     min-height: 0;
+    min-width: 0;
 }
 
 .weekSwitcher {
     display: flex;
     flex-direction: row;
     align-items: center;
+    justify-content: space-between;
     gap: 12px;
     height: 34px;
     flex-shrink: 0;
+}
+
+.weekSwitcherNav {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.timetableSubjectLegend {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.timetableSubjectLegend::-webkit-scrollbar {
+    display: none;
+}
+
+.timetableLegendChip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background-color: #FFFFFF;
+    border: 1px solid #E2DDD5;
+    border-radius: 12px;
+    padding: 3px 8px;
+    flex-shrink: 0;
+}
+
+.timetableLegendDot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.timetableLegendText {
+    font-size: 11px;
+    font-weight: 600;
+    color: #475569;
+    white-space: nowrap;
 }
 
 .weekSwitchButton {
@@ -88,6 +179,7 @@
 }
 
 .timetableBox {
+    position: relative;
     width: 100%;
     flex: 1;
     min-height: 0;
@@ -98,6 +190,30 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+}
+
+.timetableBoxLoadingOverlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(255, 255, 255, 0.84);
+    backdrop-filter: blur(2px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    z-index: 10;
+}
+
+.timetableBoxLoadingText {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    color: #1E293B;
+    margin: 0;
 }
 
 .timetableDaysHeader {
@@ -265,26 +381,6 @@
     text-align: center;
 }
 
-.timetableCurrentTimeLine {
-    position: absolute;
-    left: 0;
-    right: 0;
-    height: 2px;
-    background-color: #D97736;
-    z-index: 5;
-    pointer-events: none;
-}
-
-.timetableCurrentTimeDot {
-    position: absolute;
-    left: -4px;
-    top: -3px;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background-color: #D97736;
-}
-
 .timetableBlockCard {
     position: absolute;
     left: 4px;
@@ -334,23 +430,36 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 4px;
+    gap: 4px;
+    margin-bottom: 2px;
+    min-width: 0;
 }
 
-.timetableBlockTypeBadge {
-    font-size: 9.5px;
+.timetableBlockSubjectOverline {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-size: 8.5px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    padding: 2px 6px;
-    border-radius: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex: 1;
     line-height: 1;
 }
 
+.timetableBlockTypeIcon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
 .timetableBlockCheck {
-    width: 18px;
-    height: 18px;
-    border-radius: 4px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
     border: 1.5px solid #CBD5E1;
     background-color: #FFFFFF;
     display: flex;
@@ -359,17 +468,18 @@
     cursor: pointer;
     padding: 0;
     flex-shrink: 0;
-    transition: border-color 0.15s ease;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .timetableBlockCheck:hover {
     border-color: #10B981;
+    background-color: #ECFDF5;
 }
 
 .timetableBlockCheckActive {
-    width: 18px;
-    height: 18px;
-    border-radius: 4px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
     border: 1.5px solid #10B981;
     background-color: #10B981;
     display: flex;
@@ -381,24 +491,24 @@
 }
 
 .timetableBlockTitle {
-    font-family: Georgia, 'Times New Roman', Times, serif;
-    font-size: 11.5px;
-    font-weight: bold;
-    color: #1E293B;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    color: #0F172A;
     margin: 0;
     line-height: 1.25;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    word-break: break-word;
+    overflow-wrap: break-word;
 }
 
 .timetableBlockTitleCompleted {
-    font-family: Georgia, 'Times New Roman', Times, serif;
-    font-size: 11.5px;
-    font-weight: bold;
-    color: #64748B;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    color: #94A3B8;
     margin: 0;
     line-height: 1.25;
     display: -webkit-box;
@@ -406,22 +516,58 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
     text-decoration: line-through;
-    word-break: break-word;
+    overflow-wrap: break-word;
+}
+
+.timetableBlockTitleSingle {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    color: #0F172A;
+    margin: 0;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.timetableBlockTitleSingleCompleted {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    color: #94A3B8;
+    margin: 0;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-decoration: line-through;
 }
 
 .timetableBlockSubtaskParent {
-    font-size: 10px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-size: 9.5px;
     color: #64748B;
-    margin: 3px 0 0 0;
-    line-height: 1.2;
+    margin: 2px 0 0 0;
+    line-height: 1.25;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     font-weight: 500;
 }
 
+.timetableBlockDuration {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-size: 8.5px;
+    color: #64748B;
+    margin-top: 2px;
+    font-weight: 600;
+    line-height: 1;
+}
+
 .timetableRightSection {
     flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 14px;
@@ -436,6 +582,7 @@
     align-items: center;
     height: 34px;
     flex-shrink: 0;
+    min-width: 0;
 }
 
 .tasksTitle {
@@ -444,6 +591,7 @@
     font-weight: bold;
     color: #111111;
     margin: 0;
+    white-space: nowrap;
 }
 
 .addTaskButton {
@@ -457,16 +605,26 @@
     color: #FFFFFF;
     cursor: pointer;
     transition: background-color 0.15s ease;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
-.addTaskButton:hover {
+.addTaskButton:hover:not(:disabled) {
     background-color: #333333;
+}
+
+.addTaskButton:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    background-color: #64748B;
+    border-color: #64748B;
 }
 
 .tasksBox {
     width: 100%;
     flex: 1;
     min-height: 0;
+    min-width: 0;
     background-color: #F4F1EA;
     border: 1.5px solid #E2DDD5;
     border-radius: 16px;
@@ -509,6 +667,7 @@
     flex-direction: column;
     gap: 14px;
     width: 100%;
+    min-width: 0;
 }
 
 .taskCard {
@@ -521,6 +680,8 @@
     gap: 10px;
     box-sizing: border-box;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    min-width: 0;
+    width: 100%;
 }
 
 .taskCard:hover {
@@ -534,6 +695,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 12px;
+    min-width: 0;
 }
 
 .taskCardTitle {
@@ -543,6 +705,7 @@
     color: #111111;
     margin: 0;
     flex: 1;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -556,6 +719,7 @@
     text-decoration: line-through;
     margin: 0;
     flex: 1;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -565,6 +729,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    flex-shrink: 0;
 }
 
 .taskCardCompleteButton {
@@ -639,6 +804,7 @@
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
+    min-width: 0;
 }
 
 .taskSubjectTag {
@@ -686,14 +852,16 @@
     flex-direction: column;
     gap: 8px;
     margin-top: 4px;
+    min-width: 0;
 }
 
 .subtaskItem {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 10px;
     cursor: pointer;
     user-select: none;
+    min-width: 0;
 }
 
 .subtaskCheckbox {
@@ -705,6 +873,7 @@
     box-sizing: border-box;
     transition: border-color 0.15s ease;
     flex-shrink: 0;
+    margin-top: 2px;
 }
 
 .subtaskItem:hover .subtaskCheckbox {
@@ -722,12 +891,18 @@
     justify-content: center;
     box-sizing: border-box;
     flex-shrink: 0;
+    margin-top: 2px;
 }
 
 .subtaskText {
     font-family: Georgia, 'Times New Roman', Times, serif;
     font-size: 13.5px;
     color: #333333;
+    word-break: break-word;
+    overflow-wrap: break-word;
+    min-width: 0;
+    flex: 1;
+    line-height: 1.35;
 }
 
 .subtaskTextCompleted {
@@ -735,4 +910,187 @@
     font-size: 13.5px;
     color: #8C867A;
     text-decoration: line-through;
+    word-break: break-word;
+    overflow-wrap: break-word;
+    min-width: 0;
+    flex: 1;
+    line-height: 1.35;
+}
+
+.blockDetailModalBackdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(3px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.blockDetailCard {
+    background-color: #FFFFFF;
+    border: 1.5px solid #E2DDD5;
+    border-radius: 16px;
+    padding: 24px;
+    width: 400px;
+    max-width: 90vw;
+    box-sizing: border-box;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+.blockDetailHeader {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.blockDetailBadgeRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.blockDetailSubjectTag {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 6px;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    border: 1px solid transparent;
+}
+
+.blockDetailActionTag {
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748B;
+    background-color: #F1F5F9;
+    padding: 3px 8px;
+    border-radius: 6px;
+}
+
+.blockDetailCloseButton {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: #94A3B8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    border-radius: 6px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.blockDetailCloseButton:hover {
+    background-color: #F1F5F9;
+    color: #0F172A;
+}
+
+.blockDetailBody {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.blockDetailTitle {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 18px;
+    font-weight: bold;
+    color: #0F172A;
+    margin: 0;
+    line-height: 1.35;
+    word-break: break-word;
+}
+
+.blockDetailParentTask {
+    font-size: 12px;
+    color: #64748B;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.blockDetailParentTaskLabel {
+    font-weight: 600;
+    color: #475569;
+}
+
+.blockDetailInfoSection {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background-color: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    padding: 12px 14px;
+}
+
+.blockDetailInfoRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: #334155;
+}
+
+.blockDetailInfoLabel {
+    font-weight: 600;
+    color: #64748B;
+}
+
+.blockDetailStatusBadgePending {
+    font-size: 11px;
+    font-weight: 600;
+    color: #D97706;
+    background-color: #FEF3C7;
+    padding: 2px 8px;
+    border-radius: 12px;
+}
+
+.blockDetailStatusBadgeCompleted {
+    font-size: 11px;
+    font-weight: 600;
+    color: #059669;
+    background-color: #D1FAE5;
+    padding: 2px 8px;
+    border-radius: 12px;
+}
+
+.blockDetailActions {
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+.blockDetailToggleButton {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 1px solid #10B981;
+    background-color: #10B981;
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+}
+
+.blockDetailToggleButton:hover {
+    opacity: 0.9;
 }

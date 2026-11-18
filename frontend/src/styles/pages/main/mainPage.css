@@ -9,5 +9,6 @@
   padding: 24px;
   height: 100vh;
   overflow-y: auto;
+  overflow-x: hidden;
   box-sizing: border-box;
 }

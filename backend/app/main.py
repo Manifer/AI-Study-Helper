@@ -4,7 +4,7 @@ import math
 import random
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from fastapi import FastAPI, Depends, Header, HTTPException, status, UploadFile, File, Form
+from fastapi import FastAPI, Depends, Header, HTTPException, status, UploadFile, File, Form, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr
 from supabase import create_client, Client
@@ -1497,10 +1497,14 @@ CRITICAL RULES TO STRICTLY ENFORCE:
 - Never schedule more than 60 minutes continuously for a single block.
 - Total scheduled study hours on any day must not exceed that day's target_study_hours.
 
-5. Ideal Study Windows & Anti-Late-Night Scheduling for At-Risk Students:
-- Primary / Ideal Window: Schedule study sessions primarily in the afternoon between 12:00 and 18:00 (12:00 PM to 6:00 PM).
-- Overflow Windows: If afternoon slots are occupied by classes or if the student has remaining workload for that day, schedule in either 10:00 to 12:00 (late morning) or 18:00 to 21:00 (early evening).
-- STRICT PROHIBITION: NEVER schedule sessions before 10:00 (early morning) or after 21:30 (late night). At-risk students should never be assigned early morning or late night sessions to prevent sleep disruption and burnout.
+5. STRICT STUDY HOURS (10:00 to 21:00 ONLY):
+- PRIMARY STUDY WINDOW: Afternoon between 12:00 and 18:00 (12:00 PM to 6:00 PM). Schedule study sessions here first.
+- OVERFLOW WINDOWS: Only if afternoon slots are occupied by classes or target hours require it, schedule between 10:00 and 12:00 (late morning) or 18:00 and 21:00 (early evening).
+- ABSOLUTE PROHIBITION:
+  * NEVER schedule any session before 10:00 (no morning or night sessions before 10:00 AM).
+  * NEVER schedule any session starting or ending after 21:30.
+  * NEVER schedule at 00:00, 01:00, 02:00, 03:00, 04:00, 05:00, 06:00, 07:00, 08:00, 09:00, 22:00, 23:00.
+  * All times MUST be valid 24-hour HH:MM (e.g. 13:00 for 1 PM, 14:00 for 2 PM, 15:00 for 3 PM, 16:00 for 4 PM, 17:00 for 5 PM, 18:00 for 6 PM). Do NOT write 01:00, 02:00, 03:00 for afternoon times!
 
 6. Single-Subject Focus for Summaries and Quizzes:
 - On any single calendar day, all summary reading sessions and quiz practice sessions MUST belong to the exact same subject.
@@ -1524,7 +1528,7 @@ CRITICAL RULES TO STRICTLY ENFORCE:
 - For a summary: title must be the exact summary title without adding "Summary:" prefix. Set summary_id.
 - For a quiz: title must be the exact quiz title without adding "Quiz:" prefix. Set quiz_id.
 - Return a JSON object matching the required schema with a list of schedule_blocks.
-- Use 24-hour time "HH:MM" for start_time and end_time (e.g. "09:00", "09:30")."""
+- Use 24-hour time "HH:MM" for start_time and end_time (e.g. "12:00", "12:30", "14:00", "15:00")."""
 
         client = genai.Client(api_key=gemini_api_key)
         try:
@@ -1557,6 +1561,27 @@ CRITICAL RULES TO STRICTLY ENFORCE:
                 continue
             st_clean = block.start_time.strip()
             et_clean = block.end_time.strip()
+
+            if len(st_clean) == 4 and st_clean[1] == ":":
+                st_clean = "0" + st_clean
+            if len(et_clean) == 4 and et_clean[1] == ":":
+                et_clean = "0" + et_clean
+
+            try:
+                sh = int(st_clean[:2])
+                eh = int(et_clean[:2])
+                if 1 <= sh <= 6:
+                    sh = sh + 12
+                    st_clean = f"{sh:02d}{st_clean[2:]}"
+                if 1 <= eh <= 6:
+                    eh = eh + 12
+                    et_clean = f"{eh:02d}{et_clean[2:]}"
+            except Exception:
+                pass
+
+            if st_clean < "10:00" or st_clean > "21:30" or et_clean > "21:30":
+                continue
+
             if len(st_clean) == 5:
                 st_clean = st_clean + ":00"
             if len(et_clean) == 5:
@@ -1602,10 +1627,22 @@ class TaskCreateBody(BaseModel):
     is_completed: bool = False
     subtasks: List[Dict] = []
 
-@app.post("/api/add_task", tags=["Tasks"])
-def addTask(body: TaskCreateBody):
+generating_semesters = set()
+
+def run_background_generation(semester_id: str):
     try:
-        # Check for duplicate task title in this semester
+        generating_semesters.add(semester_id)
+        generate_schedule_blocks(semester_id)
+    finally:
+        generating_semesters.discard(semester_id)
+
+@app.get("/api/timetable_generation_status", tags=["Timetable"])
+def get_timetable_generation_status(semester_id: str):
+    return {"is_generating": semester_id in generating_semesters}
+
+@app.post("/api/add_task", tags=["Tasks"])
+def addTask(body: TaskCreateBody, background_tasks: BackgroundTasks):
+    try:
         existing_task = (
             supabase.table("tasks")
             .select("id")
@@ -1646,7 +1683,7 @@ def addTask(body: TaskCreateBody):
                 insertSubTask = supabase.table("task_items").insert(subtask_rows).execute()
                 subtask_data = insertSubTask.data
 
-        generate_schedule_blocks(body.semester_id)
+        background_tasks.add_task(run_background_generation, body.semester_id)
 
         return {"message": "Task created successfully", "task": insertTask.data, "subtasks": subtask_data}
     except Exception as e:

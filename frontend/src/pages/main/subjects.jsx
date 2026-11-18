@@ -40,10 +40,10 @@ function Subjects() {
         return localStorage.getItem('access_token');
     };
 
-    const [subject, setSubject] = useState(null); // for individual subject
-    const [subjects, setSubjects] = useState([]); // for subject list
+    const [subject, setSubject] = useState(null);
+    const [subjects, setSubjects] = useState([]);
     const [cache, setCache] = useState({});
-    const [loading, setLoading] = useState(true);       // cache: { [subjectId]: { summaries: [], quizzes: [], quizAttempts: [], quizQuestions: [] } }
+    const [loading, setLoading] = useState(true);
 
     const [summaryPopupStatus, setSummaryPopupStatus] = useState(false);
     const [selectedSummary, setSelectedSummary] = useState(null);
@@ -534,18 +534,6 @@ function Subjects() {
                                     onClick={() => setSubject(subjectItem)}
                                     title={isInactive ? `${subjectItem.name} (Not in active timetable schedule)` : subjectItem.name}
                                 >
-                                    {subjectItem.color && (
-                                        <span
-                                            style={{
-                                                display: 'inline-block',
-                                                width: '8px',
-                                                height: '8px',
-                                                borderRadius: '50%',
-                                                backgroundColor: subjectItem.color,
-                                                marginRight: '6px'
-                                            }}
-                                        />
-                                    )}
                                     <span className='subjectPillName'>{subjectItem.name}</span>
                                     {isInactive && (
                                         <span className='pillOffBadge'>(Off)</span>
@@ -572,7 +560,7 @@ function Subjects() {
             </div>
             <div className='subjectBanner'>
                 <div className='bannerLeft'>
-                    <div className='bannerIconTile' style={{ backgroundColor: subject?.color || '#164E74' }}>
+                    <div className='bannerIconTile'>
                         <BookOpen size={26} color="#FFFFFF" strokeWidth={2} />
                     </div>
                     <div className='iconSummaryQuizInfo'>
@@ -597,7 +585,6 @@ function Subjects() {
                     </div>
                 </div>
             </div>
-            {/* summary quiz swapper and filters */}
             <div className='filterSeachContainer'>
                 <div className='tabContainer'>
                     <button className={activeTab === "summaries" ? 'tabActive': 'tabInactive'} onClick={() => setActiveTab("summaries")}>

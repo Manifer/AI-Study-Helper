@@ -1,6 +1,6 @@
 import { API_BASE_URL } from '../../lib/api';
 import { useState, useEffect, useRef } from 'react';
-import { ChevronLeft, ChevronRight, Pencil, Trash2, Check, Calendar } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pencil, Trash2, Check, Calendar, BookOpen, Sparkles, ListTodo, Clock, X, Loader2 } from 'lucide-react';
 import AddTaskPopup from '../../components/addTaskPopup';
 import CreateSemesterButton from '../../components/createSemesterButton';
 import EditSemesterButton from '../../components/editSemesterButton';
@@ -19,17 +19,26 @@ function Timetable() {
     const [classSessions, setClassSessions] = useState([]);
     const [scheduleBlocks, setScheduleBlocks] = useState([]);
     const [weekOffset, setWeekOffset] = useState(0);
+    const [selectedBlock, setSelectedBlock] = useState(null);
     const [taskToDelete, setTaskToDelete] = useState(null);
     const [deleteLoading, setDeleteLoading] = useState(false);
-    const [loading, setLoading] = useState(true);
+    const [isGeneratingSchedule, setIsGeneratingSchedule] = useState(() => {
+        return localStorage.getItem('isGeneratingSchedule') === 'true';
+    });
+    const [loading, setLoading] = useState(() => {
+        return localStorage.getItem('isGeneratingSchedule') === 'true' ? false : true;
+    });
     const debounceTimersRef = useRef({});
     const gridScrollRef = useRef(null);
+    const generationPollIntervalRef = useRef(null);
 
-    const loadTimetableData = async (semesterId) => {
+    const loadTimetableData = async (semesterId, showPageSpinner = true) => {
         if (!semesterId) {
             return;
         }
-        setLoading(true);
+        if (showPageSpinner) {
+            setLoading(true);
+        }
         try {
             const token = localStorage.getItem('access_token');
             const headers = { 
@@ -77,14 +86,57 @@ function Timetable() {
         } catch (err) {
             console.error(err);
         } finally {
-            setLoading(false);
+            if (showPageSpinner) {
+                setLoading(false);
+            }
         }
+    };
+
+    const startGenerationPolling = (semesterId) => {
+        if (generationPollIntervalRef.current) {
+            clearInterval(generationPollIntervalRef.current);
+        }
+        generationPollIntervalRef.current = setInterval(async () => {
+            try {
+                const statusRes = await fetch(`${API_BASE_URL}/api/timetable_generation_status?semester_id=${semesterId}`);
+                if (statusRes.ok) {
+                    const statusData = await statusRes.json();
+                    if (!statusData.is_generating) {
+                        clearInterval(generationPollIntervalRef.current);
+                        generationPollIntervalRef.current = null;
+                        localStorage.setItem('isGeneratingSchedule', 'false');
+                        setIsGeneratingSchedule(false);
+                        await loadTimetableData(semesterId, false);
+                    }
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }, 1500);
     };
 
     useEffect(() => {
         const activeSemesterId = localStorage.getItem('activeSemesterId');
+        const isStoredGenerating = localStorage.getItem('isGeneratingSchedule') === 'true';
+
         if (activeSemesterId) {
-            loadTimetableData(activeSemesterId);
+            if (isStoredGenerating) {
+                setIsGeneratingSchedule(true);
+                loadTimetableData(activeSemesterId, false);
+                startGenerationPolling(activeSemesterId);
+            } else {
+                loadTimetableData(activeSemesterId, true);
+                fetch(`${API_BASE_URL}/api/timetable_generation_status?semester_id=${activeSemesterId}`)
+                    .then((res) => (res.ok ? res.json() : null))
+                    .then((data) => {
+                        if (data && data.is_generating) {
+                            localStorage.setItem('isGeneratingSchedule', 'true');
+                            setIsGeneratingSchedule(true);
+                            startGenerationPolling(activeSemesterId);
+                        }
+                    })
+                    .catch(() => {});
+            }
         } else {
             setLoading(true);
         }
@@ -99,6 +151,9 @@ function Timetable() {
         window.addEventListener('activeSemesterChanged', handleSemesterChange);
         return () => {
             window.removeEventListener('activeSemesterChanged', handleSemesterChange);
+            if (generationPollIntervalRef.current) {
+                clearInterval(generationPollIntervalRef.current);
+            }
         };
     }, []);
 
@@ -342,7 +397,9 @@ function Timetable() {
 
         const currentSemesterId = localStorage.getItem('activeSemesterId');
         if (currentSemesterId) {
-            loadTimetableData(currentSemesterId);
+            localStorage.setItem('isGeneratingSchedule', 'true');
+            setIsGeneratingSchedule(true);
+            startGenerationPolling(currentSemesterId);
         }
     };
 
@@ -359,6 +416,9 @@ function Timetable() {
         for (let i = 0; i < 7; i = i + 1) {
             const dayDate = new Date(monday);
             dayDate.setDate(monday.getDate() + i);
+            const y = dayDate.getFullYear();
+            const m = String(dayDate.getMonth() + 1).padStart(2, '0');
+            const dNum = String(dayDate.getDate()).padStart(2, '0');
             days.push({
                 weekday: i + 1,
                 name: dayNames[i],
@@ -366,7 +426,8 @@ function Timetable() {
                 month: dayDate.toLocaleString('default', { month: 'short' }),
                 year: dayDate.getFullYear(),
                 isToday: dayDate.toDateString() === now.toDateString(),
-                dateString: dayDate.toDateString()
+                dateString: dayDate.toDateString(),
+                isoDate: `${y}-${m}-${dNum}`
             });
         }
         return days;
@@ -386,9 +447,6 @@ function Timetable() {
 
     const now = new Date();
     const currentHour = now.getHours();
-    const currentMinute = now.getMinutes();
-    const isCurrentTimeVisible = weekOffset === 0;
-    const currentTimeTopPx = (currentHour + currentMinute / 60) * HOUR_HEIGHT;
 
     const HOURS = [
         0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
@@ -425,7 +483,15 @@ function Timetable() {
     return (
         <div className="timetablePage">
             <div className="timetableHeader">
-                <h1 className="timetableTitle">Timetable</h1>
+                <div className="timetableHeaderLeft">
+                    <h1 className="timetableTitle">Timetable</h1>
+                    {isGeneratingSchedule && (
+                        <div className="timetableAiGeneratingBadge">
+                            <Sparkles size={14} className="timetableAiSpinner" />
+                            <span>AI updating schedule...</span>
+                        </div>
+                    )}
+                </div>
                 <div className="timetableHeaderActions">
                     <CreateSemesterButton />
                     <EditSemesterButton />
@@ -442,26 +508,45 @@ function Timetable() {
                 <div className="timetableLayout">
                 <div className="timetableLeftSection">
                     <div className="weekSwitcher">
-                        <button
-                            className="weekSwitchButton"
-                            type="button"
-                            aria-label="Previous week"
-                            onClick={() => setWeekOffset((prev) => prev - 1)}
-                        >
-                            <ChevronLeft size={18} />
-                        </button>
-                        <span className="weekSwitcherText">{weekLabel}</span>
-                        <button
-                            className="weekSwitchButton"
-                            type="button"
-                            aria-label="Next week"
-                            onClick={() => setWeekOffset((prev) => prev + 1)}
-                        >
-                            <ChevronRight size={18} />
-                        </button>
+                        <div className="weekSwitcherNav">
+                            <button
+                                className="weekSwitchButton"
+                                type="button"
+                                aria-label="Previous week"
+                                onClick={() => setWeekOffset((prev) => prev - 1)}
+                            >
+                                <ChevronLeft size={18} />
+                            </button>
+                            <span className="weekSwitcherText">{weekLabel}</span>
+                            <button
+                                className="weekSwitchButton"
+                                type="button"
+                                aria-label="Next week"
+                                onClick={() => setWeekOffset((prev) => prev + 1)}
+                            >
+                                <ChevronRight size={18} />
+                            </button>
+                        </div>
+
+                        {activeSubjects && activeSubjects.length > 0 && (
+                            <div className="timetableSubjectLegend">
+                                {activeSubjects.map((s) => (
+                                    <div key={s.id} className="timetableLegendChip">
+                                        <span className="timetableLegendDot" style={{ backgroundColor: s.color || '#3B82F6' }} />
+                                        <span className="timetableLegendText">{s.name}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                     </div>
 
                     <div className="timetableBox">
+                        {isGeneratingSchedule && (
+                            <div className="timetableBoxLoadingOverlay">
+                                <Loader2 size={30} className="timetableAiSpinner" />
+                                <p className="timetableBoxLoadingText">AI updating schedule...</p>
+                            </div>
+                        )}
                         <div className="timetableDaysHeader">
                             <div className="timetableTimeSpacer" />
                             {weekDays.map((d) => (
@@ -487,14 +572,13 @@ function Timetable() {
                                 <div className="timetableDaysColumns">
                                     {weekDays.map((d) => {
                                         const dayEvents = displayEvents.filter((ev) => ev.weekday === d.weekday);
-                                        const isTodayColumn = d.isToday && isCurrentTimeVisible;
 
                                         const dayScheduleBlocks = [];
                                         for (let bIdx = 0; bIdx < scheduleBlocks.length; bIdx = bIdx + 1) {
                                             const sb = scheduleBlocks[bIdx];
                                             if (sb.start_time) {
-                                                const sbDate = new Date(sb.start_time);
-                                                if (sbDate.toDateString() === d.dateString) {
+                                                const sbIsoDate = sb.start_time.substring(0, 10);
+                                                if (sbIsoDate === d.isoDate) {
                                                     dayScheduleBlocks.push(sb);
                                                 }
                                             }
@@ -505,15 +589,6 @@ function Timetable() {
                                                 {HOURS.map((h) => (
                                                     <div key={h} className="timetableHourCell" />
                                                 ))}
-
-                                                {isTodayColumn && (
-                                                    <div
-                                                        className="timetableCurrentTimeLine"
-                                                        style={{ top: `${currentTimeTopPx}px` }}
-                                                    >
-                                                        <div className="timetableCurrentTimeDot" />
-                                                    </div>
-                                                )}
 
                                                 {dayEvents.map((ev, evIdx) => {
                                                     return (
@@ -534,22 +609,29 @@ function Timetable() {
                                                 })}
 
                                                 {dayScheduleBlocks.map((block) => {
-                                                    const blockStart = new Date(block.start_time);
-                                                    const blockEnd = new Date(block.end_time);
-                                                    const startHour = blockStart.getHours();
-                                                    const startMin = blockStart.getMinutes();
-                                                    const endHour = blockEnd.getHours();
-                                                    const endMin = blockEnd.getMinutes();
+                                                    const startHour = parseInt(block.start_time.substring(11, 13), 10);
+                                                    const startMin = parseInt(block.start_time.substring(14, 16), 10);
+                                                    const endHour = parseInt(block.end_time.substring(11, 13), 10);
+                                                    const endMin = parseInt(block.end_time.substring(14, 16), 10);
 
                                                     const top = Math.max(0, (startHour + startMin / 60) * HOUR_HEIGHT);
                                                     const duration = Math.max(0.5, (endHour + endMin / 60) - (startHour + startMin / 60));
                                                     const height = Math.max(50, duration * HOUR_HEIGHT - 6);
 
+                                                    const startFmt = `${String(startHour).padStart(2, '0')}:${String(startMin).padStart(2, '0')}`;
+                                                    const endFmt = `${String(endHour).padStart(2, '0')}:${String(endMin).padStart(2, '0')}`;
+                                                    const durationMinutes = Math.round((endHour * 60 + endMin) - (startHour * 60 + startMin));
+                                                    const durationLabel = durationMinutes > 0 ? `${durationMinutes}m` : '';
+
                                                     let blockColor = '#3B82F6';
+                                                    let subjectName = 'Study';
                                                     for (let sIdx = 0; sIdx < subjects.length; sIdx = sIdx + 1) {
                                                         if (subjects[sIdx].id === block.subject_id) {
                                                             if (subjects[sIdx].color) {
                                                                 blockColor = subjects[sIdx].color;
+                                                            }
+                                                            if (subjects[sIdx].name) {
+                                                                subjectName = subjects[sIdx].name;
                                                             }
                                                             break;
                                                         }
@@ -582,10 +664,19 @@ function Timetable() {
                                                         }
                                                     } else if (block.session_type === 'quiz' || block.quiz_id) {
                                                         sessionLabel = 'Quiz';
-                                                        mainTitle = mainTitle.replace(/^Quiz:\s*/i, '');
+                                                        mainTitle = mainTitle.replace(/^(Quiz)[\s:\-–—]+/i, '').replace(/[\s:\-–—]+Quiz$/i, '');
                                                     } else if (block.summary_id || block.session_type === 'summary') {
                                                         sessionLabel = 'Summary';
-                                                        mainTitle = mainTitle.replace(/^Summary:\s*/i, '');
+                                                        mainTitle = mainTitle.replace(/^(Summary)[\s:\-–—]+/i, '').replace(/[\s:\-–—]+Summary$/i, '');
+                                                    }
+
+                                                    const isQuizOrSummary = sessionLabel === 'Quiz' || sessionLabel === 'Summary';
+                                                    const isShortSession = isQuizOrSummary || durationMinutes <= 30;
+                                                    const overlineText = sessionLabel;
+                                                    const tooltipText = `[${subjectName}] ${sessionLabel}: ${mainTitle} (${startFmt} – ${endFmt})`;
+                                                    let titleClassName = block.is_completed ? 'timetableBlockTitleCompleted' : 'timetableBlockTitle';
+                                                    if (isShortSession) {
+                                                        titleClassName = block.is_completed ? 'timetableBlockTitleSingleCompleted' : 'timetableBlockTitleSingle';
                                                     }
 
                                                     return (
@@ -599,16 +690,23 @@ function Timetable() {
                                                                 borderColor: `${blockColor}59`,
                                                                 borderLeftColor: blockColor
                                                             }}
+                                                            title={tooltipText}
+                                                            onClick={() => setSelectedBlock({
+                                                                ...block,
+                                                                subjectName: subjectName,
+                                                                sessionAction: sessionLabel,
+                                                                mainTitle: mainTitle,
+                                                                subtaskParentTitle: subtaskParentTitle,
+                                                                startFmt: startFmt,
+                                                                endFmt: endFmt,
+                                                                durationMinutes: durationMinutes,
+                                                                blockColor: blockColor,
+                                                                dateFormatted: `${d.name}, ${d.dayNum} ${d.month} ${d.year}`
+                                                            })}
                                                         >
                                                             <div className="timetableBlockHeader">
-                                                                <span
-                                                                    className="timetableBlockTypeBadge"
-                                                                    style={{
-                                                                        backgroundColor: `${blockColor}2E`,
-                                                                        color: blockColor
-                                                                    }}
-                                                                >
-                                                                    {sessionLabel}
+                                                                <span className="timetableBlockSubjectOverline" style={{ color: blockColor }}>
+                                                                    {overlineText}
                                                                 </span>
                                                                 <button
                                                                     type="button"
@@ -619,14 +717,17 @@ function Timetable() {
                                                                     }}
                                                                     aria-label={block.is_completed ? 'Mark incomplete' : 'Mark complete'}
                                                                 >
-                                                                    {block.is_completed && <Check size={10} color="#FFFFFF" strokeWidth={3} />}
+                                                                    {block.is_completed && <Check size={9} color="#FFFFFF" strokeWidth={3} />}
                                                                 </button>
                                                             </div>
-                                                            <h4 className={block.is_completed ? 'timetableBlockTitleCompleted' : 'timetableBlockTitle'}>
+                                                            <h4 className={titleClassName}>
                                                                 {mainTitle}
                                                             </h4>
                                                             {subtaskParentTitle !== '' && (
                                                                 <p className="timetableBlockSubtaskParent">{subtaskParentTitle}</p>
+                                                            )}
+                                                            {!isShortSession && durationLabel !== '' && (
+                                                                <span className="timetableBlockDuration">{durationLabel}</span>
                                                             )}
                                                         </div>
                                                     );
@@ -646,6 +747,7 @@ function Timetable() {
                         <button
                             className="addTaskButton"
                             type="button"
+                            disabled={isGeneratingSchedule}
                             onClick={() => {
                                 if (!activeSubjects || activeSubjects.length === 0) {
                                     alert('Please activate or add a subject to your semester before creating a task.');
@@ -769,6 +871,80 @@ function Timetable() {
                     onConfirm={handleConfirmDelete}
                     onCancel={() => setTaskToDelete(null)}
                 />
+            )}
+
+            {selectedBlock && (
+                <div className="blockDetailModalBackdrop" onClick={() => setSelectedBlock(null)}>
+                    <div className="blockDetailCard" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+                        <div className="blockDetailHeader">
+                            <div className="blockDetailBadgeRow">
+                                <span
+                                    className="blockDetailSubjectTag"
+                                    style={{
+                                        backgroundColor: `${selectedBlock.blockColor}22`,
+                                        color: selectedBlock.blockColor,
+                                        borderColor: `${selectedBlock.blockColor}55`
+                                    }}
+                                >
+                                    {selectedBlock.subjectName}
+                                </span>
+                                <span className="blockDetailActionTag">
+                                    {selectedBlock.sessionAction}
+                                </span>
+                            </div>
+                            <button
+                                type="button"
+                                className="blockDetailCloseButton"
+                                onClick={() => setSelectedBlock(null)}
+                                aria-label="Close details"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <div className="blockDetailBody">
+                            <h3 className="blockDetailTitle">{selectedBlock.mainTitle}</h3>
+                            {selectedBlock.subtaskParentTitle !== '' && (
+                                <p className="blockDetailParentTask">
+                                    <span className="blockDetailParentTaskLabel">Parent Task:</span> {selectedBlock.subtaskParentTitle}
+                                </p>
+                            )}
+                        </div>
+
+                        <div className="blockDetailInfoSection">
+                            <div className="blockDetailInfoRow">
+                                <Calendar size={14} color="#64748B" />
+                                <span>{selectedBlock.dateFormatted}</span>
+                            </div>
+                            <div className="blockDetailInfoRow">
+                                <Clock size={14} color="#64748B" />
+                                <span>{selectedBlock.startFmt} – {selectedBlock.endFmt} ({selectedBlock.durationMinutes} mins)</span>
+                            </div>
+                            <div className="blockDetailInfoRow">
+                                <span className="blockDetailInfoLabel">Status:</span>
+                                {selectedBlock.is_completed ? (
+                                    <span className="blockDetailStatusBadgeCompleted">Completed</span>
+                                ) : (
+                                    <span className="blockDetailStatusBadgePending">Pending</span>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="blockDetailActions">
+                            <button
+                                type="button"
+                                className="blockDetailToggleButton"
+                                onClick={() => {
+                                    handleToggleScheduleBlock(selectedBlock.id);
+                                    setSelectedBlock((prev) => prev ? { ...prev, is_completed: !prev.is_completed } : null);
+                                }}
+                            >
+                                {selectedBlock.is_completed && <Check size={14} color="#FFFFFF" strokeWidth={3} />}
+                                {selectedBlock.is_completed ? 'Mark Incomplete' : 'Mark Complete'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
             )}
         </div>
     );

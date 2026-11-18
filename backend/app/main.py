@@ -1494,10 +1494,11 @@ CRITICAL RULES TO STRICTLY ENFORCE:
   * If a task has no subtasks (subtasks: []): schedule exactly 1 study block (45 to 60 mins) for the task itself before its due_date. Set task_id.
   * Never omit or leave any uncompleted task unscheduled.
 
-2. Balanced Day Utilization & No Arbitrary Empty Study Days:
-- Distribute scheduled study sessions evenly across all available non-rest study days starting from the earliest available study day.
-- Do not leave available non-rest study days empty when there are pending tasks, quizzes, or summaries to schedule.
-- Avoid clustering all workload toward deadlines at the end of the week.
+2. Chronological Week Ordering & First-Day Priority:
+- Always schedule forward chronologically starting from the very first available non-rest study day in each week (e.g. schedule the week's first available study day like Monday first, then Tuesday, then Wednesday, etc.).
+- NEVER skip or leave blank the first available study day of a week when there are tasks, subtasks, quizzes, or summaries to schedule.
+- Front-load preparation: schedule earlier subtasks, tasks without subtasks, or weekly revision sessions onto the first available study days of the week rather than delaying until the days immediately before deadlines.
+- Distribute study sessions across all non-rest study days with target_study_hours > 0 so that no open study day is left arbitrarily empty.
 
 3. Rest Days:
 - If a date has is_rest_day == true, schedule ZERO study sessions on that day.

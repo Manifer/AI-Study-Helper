@@ -111,7 +111,7 @@
 }
 
 .timetableTimeSpacer {
-    width: 52px;
+    width: 56px;
     flex-shrink: 0;
 }
 
@@ -184,14 +184,14 @@
 }
 
 .timetableTimeColumn {
-    width: 52px;
+    width: 56px;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
 }
 
 .timetableTimeLabel {
-    height: 64px;
+    height: 92px;
     box-sizing: border-box;
     font-family: Georgia, 'Times New Roman', Times, serif;
     font-size: 12px;
@@ -199,6 +199,10 @@
     text-align: right;
     padding-right: 10px;
     transform: translateY(-8px);
+}
+
+.timetableTimeLabel:first-child {
+    transform: translateY(2px);
 }
 
 .timetableDaysColumns {
@@ -219,7 +223,7 @@
 }
 
 .timetableHourCell {
-    height: 64px;
+    height: 92px;
     box-sizing: border-box;
     border-bottom: 1px solid #F0ECE4;
 }
@@ -231,13 +235,17 @@
     border-radius: 8px;
     border-width: 1px;
     border-style: solid;
-    padding: 6px 8px;
+    padding: 4px;
     box-sizing: border-box;
     overflow: hidden;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
     transition: transform 0.15s ease, box-shadow 0.15s ease;
-    cursor: pointer;
+    cursor: default;
     z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
 }
 
 .timetableEventCard:hover {
@@ -247,27 +255,14 @@
 
 .timetableEventTitle {
     font-family: Georgia, 'Times New Roman', Times, serif;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: bold;
     margin: 0;
     line-height: 1.2;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-}
-
-.timetableEventTime {
-    font-size: 10px;
-    margin: 2px 0 0 0;
-    line-height: 1.2;
-    opacity: 0.85;
-}
-
-.timetableEventRoom {
-    font-size: 10px;
-    margin: 2px 0 0 0;
-    line-height: 1.2;
-    opacity: 0.75;
+    text-align: center;
 }
 
 .timetableCurrentTimeLine {
@@ -297,7 +292,7 @@
     border-radius: 8px;
     border-width: 1px 1px 1px 4px;
     border-style: solid;
-    padding: 5px 7px;
+    padding: 6px 8px;
     box-sizing: border-box;
     overflow: hidden;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
@@ -306,6 +301,7 @@
     z-index: 3;
     display: flex;
     flex-direction: column;
+    justify-content: flex-start;
 }
 
 .timetableBlockCard:hover {
@@ -320,7 +316,7 @@
     border-radius: 8px;
     border-width: 1px 1px 1px 4px;
     border-style: solid;
-    padding: 5px 7px;
+    padding: 6px 8px;
     box-sizing: border-box;
     overflow: hidden;
     box-shadow: none;
@@ -330,6 +326,7 @@
     z-index: 3;
     display: flex;
     flex-direction: column;
+    justify-content: flex-start;
 }
 
 .timetableBlockHeader {
@@ -337,22 +334,22 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 2px;
+    margin-bottom: 4px;
 }
 
 .timetableBlockTypeBadge {
-    font-size: 9px;
+    font-size: 9.5px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    padding: 2px 5px;
+    padding: 2px 6px;
     border-radius: 4px;
     line-height: 1;
 }
 
 .timetableBlockCheck {
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
     border-radius: 4px;
     border: 1.5px solid #CBD5E1;
     background-color: #FFFFFF;
@@ -370,8 +367,8 @@
 }
 
 .timetableBlockCheckActive {
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
     border-radius: 4px;
     border: 1.5px solid #10B981;
     background-color: #10B981;
@@ -385,34 +382,42 @@
 
 .timetableBlockTitle {
     font-family: Georgia, 'Times New Roman', Times, serif;
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: bold;
     color: #1E293B;
-    margin: 2px 0 0 0;
-    line-height: 1.2;
-    white-space: nowrap;
+    margin: 0;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
+    word-break: break-word;
 }
 
 .timetableBlockTitleCompleted {
     font-family: Georgia, 'Times New Roman', Times, serif;
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: bold;
     color: #64748B;
-    margin: 2px 0 0 0;
+    margin: 0;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-decoration: line-through;
+    word-break: break-word;
+}
+
+.timetableBlockSubtaskParent {
+    font-size: 10px;
+    color: #64748B;
+    margin: 3px 0 0 0;
     line-height: 1.2;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    text-decoration: line-through;
-}
-
-.timetableBlockTime {
-    font-size: 9.5px;
-    color: #64748B;
-    margin: 2px 0 0 0;
-    line-height: 1.2;
+    font-weight: 500;
 }
 
 .timetableRightSection {

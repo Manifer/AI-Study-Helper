@@ -9,6 +9,8 @@ import EditTaskButton from '../../components/editTaskButton';
 import ConfirmationPopup from '../../components/confirmationPopup';
 import '../../styles/pages/main/timetable.css';
 
+const HOUR_HEIGHT = 92;
+
 function Timetable() {
     const [addTaskPopupStatus, setAddTaskPopupStatus] = useState(false);
     const [tasks, setTasks] = useState([]);
@@ -103,7 +105,7 @@ function Timetable() {
     useEffect(() => {
         if (!loading && gridScrollRef.current) {
             const targetHour = currentHour >= 7 && currentHour <= 22 ? currentHour - 1 : 7;
-            gridScrollRef.current.scrollTop = targetHour * 64;
+            gridScrollRef.current.scrollTop = targetHour * HOUR_HEIGHT;
         }
     }, [loading]);
 
@@ -386,7 +388,7 @@ function Timetable() {
     const currentHour = now.getHours();
     const currentMinute = now.getMinutes();
     const isCurrentTimeVisible = weekOffset === 0;
-    const currentTimeTopPx = (currentHour + currentMinute / 60) * 64;
+    const currentTimeTopPx = (currentHour + currentMinute / 60) * HOUR_HEIGHT;
 
     const HOURS = [
         0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
@@ -408,18 +410,13 @@ function Timetable() {
         const endHour = parseInt(endParts[0], 10);
         const endMin = parseInt(endParts[1] || '0', 10);
 
-        const top = Math.max(0, (startHour + startMin / 60) * 64);
+        const top = Math.max(0, (startHour + startMin / 60) * HOUR_HEIGHT);
         const duration = Math.max(0.5, (endHour + endMin / 60) - (startHour + startMin / 60));
-        const height = duration * 64 - 4;
-
-        const startFmt = `${startHour}:${startMin < 10 ? '0' : ''}${startMin}`;
-        const endFmt = `${endHour}:${endMin < 10 ? '0' : ''}${endMin}`;
+        const height = Math.max(28, duration * HOUR_HEIGHT - 4);
 
         return {
             weekday: cs.weekday,
             title: 'Class',
-            timeText: `${startFmt}–${endFmt}`,
-            subtitle: 'Unavailable (Class Time)',
             top: top,
             height: height
         };
@@ -482,7 +479,7 @@ function Timetable() {
                                 <div className="timetableTimeColumn">
                                     {HOURS.map((h) => (
                                         <div key={h} className="timetableTimeLabel">
-                                            {h}:00
+                                            {String(h).padStart(2, '0')}:00
                                         </div>
                                     ))}
                                 </div>
@@ -531,13 +528,7 @@ function Timetable() {
                                                                 color: CLASS_SESSION_STYLE.text
                                                             }}
                                                         >
-                                                            <h4 className="timetableEventTitle">{ev.title}</h4>
-                                                            <p className="timetableEventTime">{ev.timeText}</p>
-                                                            {ev.subtitle && (
-                                                                <p className="timetableEventRoom" style={{ color: CLASS_SESSION_STYLE.sub }}>
-                                                                    {ev.subtitle}
-                                                                </p>
-                                                            )}
+                                                            <span className="timetableEventTitle">{ev.title}</span>
                                                         </div>
                                                     );
                                                 })}
@@ -550,12 +541,9 @@ function Timetable() {
                                                     const endHour = blockEnd.getHours();
                                                     const endMin = blockEnd.getMinutes();
 
-                                                    const top = Math.max(0, (startHour + startMin / 60) * 64);
+                                                    const top = Math.max(0, (startHour + startMin / 60) * HOUR_HEIGHT);
                                                     const duration = Math.max(0.5, (endHour + endMin / 60) - (startHour + startMin / 60));
-                                                    const height = Math.max(34, duration * 64 - 4);
-
-                                                    const startFmt = `${startHour}:${startMin < 10 ? '0' : ''}${startMin}`;
-                                                    const endFmt = `${endHour}:${endMin < 10 ? '0' : ''}${endMin}`;
+                                                    const height = Math.max(50, duration * HOUR_HEIGHT - 6);
 
                                                     let blockColor = '#3B82F6';
                                                     for (let sIdx = 0; sIdx < subjects.length; sIdx = sIdx + 1) {
@@ -568,14 +556,36 @@ function Timetable() {
                                                     }
 
                                                     let sessionLabel = 'Study';
-                                                    if (block.session_type === 'quiz' || block.quiz_id) {
-                                                        sessionLabel = 'Quiz';
-                                                    } else if (block.subtask_id) {
+                                                    let mainTitle = block.title || '';
+                                                    let subtaskParentTitle = '';
+
+                                                    if (block.subtask_id) {
                                                         sessionLabel = 'Subtask';
+                                                        const matchedSubtask = subtasks.find((st) => st.id === block.subtask_id);
+                                                        if (matchedSubtask) {
+                                                            mainTitle = matchedSubtask.description;
+                                                            const parentTask = tasks.find((t) => t.id === matchedSubtask.task_id);
+                                                            if (parentTask) {
+                                                                subtaskParentTitle = parentTask.title;
+                                                            }
+                                                        } else if (block.task_id) {
+                                                            const parentTask = tasks.find((t) => t.id === block.task_id);
+                                                            if (parentTask) {
+                                                                subtaskParentTitle = parentTask.title;
+                                                            }
+                                                        }
                                                     } else if (block.task_id) {
                                                         sessionLabel = 'Task';
-                                                    } else if (block.summary_id) {
+                                                        const matchedTask = tasks.find((t) => t.id === block.task_id);
+                                                        if (matchedTask) {
+                                                            mainTitle = matchedTask.title;
+                                                        }
+                                                    } else if (block.session_type === 'quiz' || block.quiz_id) {
+                                                        sessionLabel = 'Quiz';
+                                                        mainTitle = mainTitle.replace(/^Quiz:\s*/i, '');
+                                                    } else if (block.summary_id || block.session_type === 'summary') {
                                                         sessionLabel = 'Summary';
+                                                        mainTitle = mainTitle.replace(/^Summary:\s*/i, '');
                                                     }
 
                                                     return (
@@ -613,9 +623,11 @@ function Timetable() {
                                                                 </button>
                                                             </div>
                                                             <h4 className={block.is_completed ? 'timetableBlockTitleCompleted' : 'timetableBlockTitle'}>
-                                                                {block.title}
+                                                                {mainTitle}
                                                             </h4>
-                                                            <p className="timetableBlockTime">{startFmt}–{endFmt}</p>
+                                                            {subtaskParentTitle !== '' && (
+                                                                <p className="timetableBlockSubtaskParent">{subtaskParentTitle}</p>
+                                                            )}
                                                         </div>
                                                     );
                                                 })}

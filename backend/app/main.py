@@ -1358,6 +1358,8 @@ def generate_schedule_blocks(semester_id: str):
 
         tasks_for_prompt = []
         for t in tasks_data:
+            if t["subject_id"] not in active_subject_ids:
+                continue
             t_id = t["id"]
             subtasks_query = supabase.table("task_items").select("*").eq("task_id", t_id).eq("is_completed", False).execute()
             subtask_list = subtasks_query.data or []
@@ -1495,36 +1497,54 @@ CRITICAL RULES TO STRICTLY ENFORCE:
 - Never schedule more than 60 minutes continuously for a single block.
 - Total scheduled study hours on any day must not exceed that day's target_study_hours.
 
-5. Single-Subject Focus for Summaries and Quizzes:
+5. Ideal Study Windows & Anti-Late-Night Scheduling for At-Risk Students:
+- Primary / Ideal Window: Schedule study sessions primarily in the afternoon between 12:00 and 18:00 (12:00 PM to 6:00 PM).
+- Overflow Windows: If afternoon slots are occupied by classes or if the student has remaining workload for that day, schedule in either 10:00 to 12:00 (late morning) or 18:00 to 21:00 (early evening).
+- STRICT PROHIBITION: NEVER schedule sessions before 10:00 (early morning) or after 21:30 (late night). At-risk students should never be assigned early morning or late night sessions to prevent sleep disruption and burnout.
+
+6. Single-Subject Focus for Summaries and Quizzes:
 - On any single calendar day, all summary reading sessions and quiz practice sessions MUST belong to the exact same subject.
 - Tasks and subtasks are exempt from this restriction.
 
-6. Session Durations:
+7. Session Durations:
 - Summary reading session: exactly 30 minutes. session_type must be "study".
 - Quiz session: exactly question_count * 2 minutes. session_type must be "quiz".
 - Task or subtask session: 45 to 60 minutes. session_type must be "study".
 
-7. Quiz Prioritization:
+8. Quiz Prioritization:
 - Prioritize quizzes with 0 attempts or low average scores (< 60%).
 - Never schedule quizzes with 3+ attempts and >= 80% average score.
 
-8. Session Type:
+9. Session Type:
 - session_type must be one of: "study", "quiz", "revision".
 
-9. Output Format:
+10. Title and Output Format:
+- For a subtask: title must be the exact subtask description without adding "Subtask:" prefix. Set task_id and subtask_id.
+- For a task without subtasks: title must be the exact task title. Set task_id.
+- For a summary: title must be the exact summary title without adding "Summary:" prefix. Set summary_id.
+- For a quiz: title must be the exact quiz title without adding "Quiz:" prefix. Set quiz_id.
 - Return a JSON object matching the required schema with a list of schedule_blocks.
-- Use 24-hour time "HH:MM" for start_time and end_time (e.g. "09:00", "09:30").
-- Provide subject_id, task_id (if subtask or task), subtask_id (if subtask), summary_id (if summary), quiz_id (if quiz), and a descriptive title."""
+- Use 24-hour time "HH:MM" for start_time and end_time (e.g. "09:00", "09:30")."""
 
         client = genai.Client(api_key=gemini_api_key)
-        response = client.models.generate_content(
-            model="gemini-3.5-flash",
-            contents=prompt_str,
-            config={
-                "response_mime_type": "application/json",
-                "response_schema": TimetablePlanResponse
-            }
-        )
+        try:
+            response = client.models.generate_content(
+                model="gemini-3.5-flash-lite",
+                contents=prompt_str,
+                config={
+                    "response_mime_type": "application/json",
+                    "response_schema": TimetablePlanResponse
+                }
+            )
+        except Exception:
+            response = client.models.generate_content(
+                model="gemini-3.5-flash",
+                contents=prompt_str,
+                config={
+                    "response_mime_type": "application/json",
+                    "response_schema": TimetablePlanResponse
+                }
+            )
 
         ai_data = TimetablePlanResponse.model_validate_json(response.text)
 

@@ -1487,23 +1487,30 @@ Context Data (JSON):
 {json.dumps(prompt_context)}
 
 CRITICAL RULES TO STRICTLY ENFORCE:
-1. 14-Day Advance Window & Early Scheduling:
+1. 14-Day Advance Window & Universal Task Scheduling:
 - Schedule events only within {start_date_str} to {end_date_str}.
-- Prioritize scheduling on the earliest available study days (e.g. utilize earlier days like Monday rather than pushing workload unnecessarily far into the future).
-- Schedule all subtasks/tasks before their due_date.
+- MANDATORY FOR ALL UNCOMPLETED TASKS:
+  * If a task has subtasks: schedule exactly 1 study block (45 to 60 mins) per subtask before the task's due_date. Set task_id and subtask_id.
+  * If a task has no subtasks (subtasks: []): schedule exactly 1 study block (45 to 60 mins) for the task itself before its due_date. Set task_id.
+  * Never omit or leave any uncompleted task unscheduled.
 
-2. Rest Days:
+2. Balanced Day Utilization & No Arbitrary Empty Study Days:
+- Distribute scheduled study sessions evenly across all available non-rest study days starting from the earliest available study day.
+- Do not leave available non-rest study days empty when there are pending tasks, quizzes, or summaries to schedule.
+- Avoid clustering all workload toward deadlines at the end of the week.
+
+3. Rest Days:
 - If a date has is_rest_day == true, schedule ZERO study sessions on that day.
 
-3. Blocked Class Times:
+4. Blocked Class Times:
 - Never overlap any study session with blocked_class_times.
 
-4. Buffer Breaks and No Cramming:
+5. Buffer Breaks and No Cramming:
 - Leave at least 15 to 30 minutes of free break time between sessions, and between university classes.
 - Never schedule more than 60 minutes continuously for a single block.
 - Total scheduled study hours on any day must not exceed that day's target_study_hours.
 
-5. STRICT STUDY HOURS (10:00 to 21:00 ONLY):
+6. STRICT STUDY HOURS (10:00 to 21:00 ONLY):
 - PRIMARY STUDY WINDOW: Afternoon between 12:00 and 18:00 (12:00 PM to 6:00 PM). Schedule study sessions here first.
 - OVERFLOW WINDOWS: Only if afternoon slots are occupied by classes or target hours require it, schedule between 10:00 and 12:00 (late morning) or 18:00 and 21:00 (early evening).
 - ABSOLUTE PROHIBITION:
@@ -1512,22 +1519,17 @@ CRITICAL RULES TO STRICTLY ENFORCE:
   * NEVER schedule at 00:00, 01:00, 02:00, 03:00, 04:00, 05:00, 06:00, 07:00, 08:00, 09:00, 22:00, 23:00.
   * All times MUST be valid 24-hour HH:MM (e.g. 13:00 for 1 PM, 14:00 for 2 PM, 15:00 for 3 PM, 16:00 for 4 PM, 17:00 for 5 PM, 18:00 for 6 PM). Do NOT write 01:00, 02:00, 03:00 for afternoon times!
 
-6. Weekly Light Revision & Retrieval Practice (Quizzes & Summaries):
-- For each active subject that has available summaries or quizzes, aim to schedule light weekly revision:
-  * Priority Tier 1 (Highest): Required tasks and subtasks are scheduled first before their due_dates.
-  * Priority Tier 2 (Weekly Quizzes): If remaining study hours allow, schedule 1 quiz per active subject per week (session_type = "quiz"). Quizzes take priority over reading summaries.
-  * Priority Tier 3 (Weekly Summaries): If excess study time remains after Tier 1 and Tier 2, schedule 1 summary review session per active subject per week (session_type = "study").
-- Packed Schedule Rule: If a week is heavily loaded with tasks, drop the 30-minute summary sessions and only include the quick 10-minute quizzes.
-- Light Schedule Rule: If a week has ample free study hours, include both 1 quiz and 1 summary per active subject spread across available study days (including earlier days like Monday).
+7. Weekly Spaced Revision (Quizzes & Summaries):
+- For each active subject that has available quizzes or summaries, schedule weekly retention practice into open slots on available study days:
+  * Priority 1: Required tasks and subtasks are scheduled first before their due_dates.
+  * Priority 2 (Weekly Quizzes): Schedule 1 quiz session per active subject each week (session_type = "quiz", duration = question_count * 2 mins). Quizzes take priority over reading summaries.
+  * Priority 3 (Weekly Summaries): If daily target study hours allow, schedule 1 summary review session per active subject each week (session_type = "study", duration = 30 mins).
+- If a week has heavy task deadlines, omit the 30-minute summary sessions and keep only the quick quizzes.
+- If a week has ample free study hours, include both 1 quiz and 1 summary per active subject across available study days.
 
-7. Single-Subject Focus for Summaries and Quizzes:
+8. Single-Subject Focus for Summaries and Quizzes:
 - On any single calendar day, all summary reading sessions and quiz practice sessions MUST belong to the exact same subject.
-- Tasks and subtasks are exempt from this restriction and can be mixed on the same day.
-
-8. Session Durations:
-- Summary reading session: exactly 30 minutes. session_type must be "study".
-- Quiz session: exactly question_count * 2 minutes. session_type must be "quiz".
-- Task or subtask session: 45 to 60 minutes. session_type must be "study".
+- Tasks and subtasks are exempt from this restriction and can be scheduled on any study day.
 
 9. Quiz Score Filtering:
 - Prioritize quizzes with 0 attempts or low average scores (< 60%).

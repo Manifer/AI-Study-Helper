@@ -726,7 +726,7 @@ function Timetable() {
                                                     return (
                                                         <div
                                                             key={block.id}
-                                                            className={`${block.is_completed ? 'timetableBlockCardCompleted' : 'timetableBlockCard'}${isUltraCompact ? ' timetableBlockCardCompact' : ''}`}
+                                                            className={`${block.is_completed ? 'timetableBlockCardCompleted' : 'timetableBlockCard'}${isUltraCompact || isQuizOrSummary ? ' timetableBlockCardCompact' : ''}`}
                                                             style={{
                                                                 top: `${top}px`,
                                                                 height: `${height}px`,
@@ -751,7 +751,29 @@ function Timetable() {
                                                                 dateFormatted: `${d.name}, ${d.dayNum} ${d.month} ${d.year}`
                                                             })}
                                                         >
-                                                            {isUltraCompact ? (
+                                                            {isQuizOrSummary ? (
+                                                                <div className="timetableBlockSimpleRow">
+                                                                    <div className="timetableBlockSimpleLabelGroup">
+                                                                        <span className={block.is_completed ? 'timetableBlockSimpleTitleCompleted' : 'timetableBlockSimpleTitle'} style={{ color: blockColor }}>
+                                                                            {sessionLabel}
+                                                                        </span>
+                                                                        {durationLabel !== '' && (
+                                                                            <span className="timetableBlockSimpleDuration">{durationLabel}</span>
+                                                                        )}
+                                                                    </div>
+                                                                    <button
+                                                                        type="button"
+                                                                        className={block.is_completed ? (height <= 32 ? 'timetableBlockCheckCompactActive' : 'timetableBlockCheckActive') : (height <= 32 ? 'timetableBlockCheckCompact' : 'timetableBlockCheck')}
+                                                                        onClick={(e) => {
+                                                                            e.stopPropagation();
+                                                                            handleToggleScheduleBlock(block.id);
+                                                                        }}
+                                                                        aria-label={block.is_completed ? 'Mark incomplete' : 'Mark complete'}
+                                                                    >
+                                                                        {block.is_completed && <Check size={height <= 32 ? 8 : 9} color="#FFFFFF" strokeWidth={3} />}
+                                                                    </button>
+                                                                </div>
+                                                            ) : isUltraCompact ? (
                                                                 <div className="timetableBlockCompactRow">
                                                                     <span className="timetableBlockSubjectOverline" style={{ color: blockColor }}>
                                                                         {overlineText}

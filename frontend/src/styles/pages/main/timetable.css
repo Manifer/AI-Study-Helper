@@ -425,6 +425,82 @@
     justify-content: flex-start;
 }
 
+.timetableBlockCardCompact {
+    padding: 2px 6px;
+    justify-content: center;
+}
+
+.timetableBlockCompactRow {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    width: 100%;
+}
+
+.timetableBlockTitleCompact {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-size: 10px;
+    font-weight: 600;
+    color: #0F172A;
+    margin: 0;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 1;
+    min-width: 0;
+}
+
+.timetableBlockTitleCompactCompleted {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-size: 10px;
+    font-weight: 600;
+    color: #94A3B8;
+    margin: 0;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-decoration: line-through;
+    flex: 1;
+    min-width: 0;
+}
+
+.timetableBlockCheckCompact {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid #CBD5E1;
+    background-color: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    flex-shrink: 0;
+}
+
+.timetableBlockCheckCompact:hover {
+    border-color: #10B981;
+    background-color: #ECFDF5;
+}
+
+.timetableBlockCheckCompactActive {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid #10B981;
+    background-color: #10B981;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    flex-shrink: 0;
+}
+
 .timetableBlockHeader {
     display: flex;
     flex-direction: row;

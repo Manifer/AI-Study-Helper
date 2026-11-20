@@ -1426,7 +1426,7 @@ def generate_schedule_blocks(semester_id: str):
                         "question_count": q_count,
                         "attempt_count": attempt_count,
                         "average_score": avg_score,
-                        "recommended_duration_minutes": q_count * 2
+                        "recommended_duration_minutes": q_count * 3
                     })
 
         if len(tasks_for_prompt) == 0 and len(summaries_data) == 0 and len(quizzes_for_prompt) == 0:
@@ -1503,11 +1503,12 @@ CRITICAL RULES TO STRICTLY ENFORCE:
 3. Rest Days:
 - If a date has is_rest_day == true, schedule ZERO study sessions on that day.
 
-4. Blocked Class Times:
-- Never overlap any study session with blocked_class_times.
+4. Blocked Class Times & Mandatory 30-Minute Class Buffers:
+- Strictly prohibit scheduling any study session during, 30 minutes before, or 30 minutes after any class in blocked_class_times.
+- For example, if a class runs from 13:00 to 14:00, no study session may be scheduled between 12:30 and 14:30. Every session before a class must end at least 30 minutes before the class starts (e.g. by 12:30), and every session after a class must start at least 30 minutes after the class ends (e.g. at or after 14:30).
 
-5. Buffer Breaks and No Cramming:
-- Leave at least 15 to 30 minutes of free break time between sessions, and between university classes.
+5. Buffer Breaks Between Study Sessions:
+- Leave at least 15 minutes of free break time between consecutive study sessions.
 - Never schedule more than 60 minutes continuously for a single block.
 - Total scheduled study hours on any day must not exceed that day's target_study_hours.
 
@@ -1523,7 +1524,7 @@ CRITICAL RULES TO STRICTLY ENFORCE:
 7. Weekly Spaced Revision (Quizzes & Summaries):
 - For each active subject that has available quizzes or summaries, schedule weekly retention practice into open slots on available study days:
   * Priority 1: Required tasks and subtasks are scheduled first before their due_dates.
-  * Priority 2 (Weekly Quizzes): Schedule 1 quiz session per active subject each week (session_type = "quiz", duration = question_count * 2 mins). Quizzes take priority over reading summaries.
+  * Priority 2 (Weekly Quizzes): Schedule 1 quiz session per active subject each week (session_type = "quiz", duration = question_count * 3 mins, approximately 3 minutes per question). Quizzes take priority over reading summaries.
   * Priority 3 (Weekly Summaries): If daily target study hours allow, schedule 1 summary review session per active subject each week (session_type = "study", duration = 30 mins).
 - If a week has heavy task deadlines, omit the 30-minute summary sessions and keep only the quick quizzes.
 - If a week has ample free study hours, include both 1 quiz and 1 summary per active subject across available study days.

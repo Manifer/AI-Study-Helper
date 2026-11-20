@@ -584,6 +584,10 @@ function Timetable() {
                                             }
                                         }
 
+                                        dayScheduleBlocks.sort((a, b) => {
+                                            return (a.start_time || '').localeCompare(b.start_time || '');
+                                        });
+
                                         return (
                                             <div key={d.weekday} className="timetableDayCol">
                                                 {HOURS.map((h) => (
@@ -608,20 +612,60 @@ function Timetable() {
                                                     );
                                                 })}
 
-                                                {dayScheduleBlocks.map((block) => {
+                                                {dayScheduleBlocks.map((block, bIdx) => {
                                                     const startHour = parseInt(block.start_time.substring(11, 13), 10);
                                                     const startMin = parseInt(block.start_time.substring(14, 16), 10);
                                                     const endHour = parseInt(block.end_time.substring(11, 13), 10);
                                                     const endMin = parseInt(block.end_time.substring(14, 16), 10);
 
-                                                    const top = Math.max(0, (startHour + startMin / 60) * HOUR_HEIGHT);
-                                                    const duration = Math.max(0.5, (endHour + endMin / 60) - (startHour + startMin / 60));
-                                                    const height = Math.max(50, duration * HOUR_HEIGHT - 6);
+                                                    const startVal = startHour + startMin / 60;
+                                                    const endVal = endHour + endMin / 60;
+                                                    const top = Math.max(0, startVal * HOUR_HEIGHT);
+                                                    const durationHours = Math.max(0.05, endVal - startVal);
+                                                    const durationMinutes = Math.round((endHour * 60 + endMin) - (startHour * 60 + startMin));
+                                                    const durationLabel = durationMinutes > 0 ? `${durationMinutes}m` : '';
+
+                                                    const naturalHeight = Math.max(26, durationHours * HOUR_HEIGHT - 6);
+
+                                                    let nextTop = Infinity;
+                                                    for (let obIdx = 0; obIdx < dayScheduleBlocks.length; obIdx = obIdx + 1) {
+                                                        if (obIdx === bIdx) continue;
+                                                        const ob = dayScheduleBlocks[obIdx];
+                                                        const obStartHour = parseInt(ob.start_time.substring(11, 13), 10);
+                                                        const obStartMin = parseInt(ob.start_time.substring(14, 16), 10);
+                                                        const obTop = (obStartHour + obStartMin / 60) * HOUR_HEIGHT;
+                                                        if (obTop > top && obTop < nextTop) {
+                                                            nextTop = obTop;
+                                                        }
+                                                    }
+                                                    for (let evIdx = 0; evIdx < dayEvents.length; evIdx = evIdx + 1) {
+                                                        const ev = dayEvents[evIdx];
+                                                        if (ev.top > top && ev.top < nextTop) {
+                                                            nextTop = ev.top;
+                                                        }
+                                                    }
+
+                                                    let maxAllowedHeight = Infinity;
+                                                    if (nextTop !== Infinity) {
+                                                        maxAllowedHeight = Math.max(22, nextTop - top - 4);
+                                                    }
+                                                    const height = Math.min(naturalHeight, maxAllowedHeight);
+                                                    const isUltraCompact = height <= 34;
+
+                                                    const sameStartBlocks = dayScheduleBlocks.filter((b) => {
+                                                        return b.start_time.substring(11, 16) === block.start_time.substring(11, 16);
+                                                    });
+                                                    let blockLeftStyle = '4px';
+                                                    let blockWidthStyle = 'calc(100% - 8px)';
+                                                    if (sameStartBlocks.length > 1) {
+                                                        const myPos = sameStartBlocks.findIndex((b) => b.id === block.id);
+                                                        const colWidth = 100 / sameStartBlocks.length;
+                                                        blockLeftStyle = `calc(${myPos * colWidth}% + 2px)`;
+                                                        blockWidthStyle = `calc(${colWidth}% - 4px)`;
+                                                    }
 
                                                     const startFmt = `${String(startHour).padStart(2, '0')}:${String(startMin).padStart(2, '0')}`;
                                                     const endFmt = `${String(endHour).padStart(2, '0')}:${String(endMin).padStart(2, '0')}`;
-                                                    const durationMinutes = Math.round((endHour * 60 + endMin) - (startHour * 60 + startMin));
-                                                    const durationLabel = durationMinutes > 0 ? `${durationMinutes}m` : '';
 
                                                     let blockColor = '#3B82F6';
                                                     let subjectName = 'Study';
@@ -682,10 +726,13 @@ function Timetable() {
                                                     return (
                                                         <div
                                                             key={block.id}
-                                                            className={block.is_completed ? 'timetableBlockCardCompleted' : 'timetableBlockCard'}
+                                                            className={`${block.is_completed ? 'timetableBlockCardCompleted' : 'timetableBlockCard'}${isUltraCompact ? ' timetableBlockCardCompact' : ''}`}
                                                             style={{
                                                                 top: `${top}px`,
                                                                 height: `${height}px`,
+                                                                left: blockLeftStyle,
+                                                                width: blockWidthStyle,
+                                                                right: sameStartBlocks.length > 1 ? 'auto' : '4px',
                                                                 backgroundColor: `${blockColor}1F`,
                                                                 borderColor: `${blockColor}59`,
                                                                 borderLeftColor: blockColor
@@ -704,30 +751,54 @@ function Timetable() {
                                                                 dateFormatted: `${d.name}, ${d.dayNum} ${d.month} ${d.year}`
                                                             })}
                                                         >
-                                                            <div className="timetableBlockHeader">
-                                                                <span className="timetableBlockSubjectOverline" style={{ color: blockColor }}>
-                                                                    {overlineText}
-                                                                </span>
-                                                                <button
-                                                                    type="button"
-                                                                    className={block.is_completed ? 'timetableBlockCheckActive' : 'timetableBlockCheck'}
-                                                                    onClick={(e) => {
-                                                                        e.stopPropagation();
-                                                                        handleToggleScheduleBlock(block.id);
-                                                                    }}
-                                                                    aria-label={block.is_completed ? 'Mark incomplete' : 'Mark complete'}
-                                                                >
-                                                                    {block.is_completed && <Check size={9} color="#FFFFFF" strokeWidth={3} />}
-                                                                </button>
-                                                            </div>
-                                                            <h4 className={titleClassName}>
-                                                                {mainTitle}
-                                                            </h4>
-                                                            {subtaskParentTitle !== '' && (
-                                                                <p className="timetableBlockSubtaskParent">{subtaskParentTitle}</p>
-                                                            )}
-                                                            {!isShortSession && durationLabel !== '' && (
-                                                                <span className="timetableBlockDuration">{durationLabel}</span>
+                                                            {isUltraCompact ? (
+                                                                <div className="timetableBlockCompactRow">
+                                                                    <span className="timetableBlockSubjectOverline" style={{ color: blockColor }}>
+                                                                        {overlineText}
+                                                                    </span>
+                                                                    <span className={block.is_completed ? 'timetableBlockTitleCompactCompleted' : 'timetableBlockTitleCompact'}>
+                                                                        {mainTitle}
+                                                                    </span>
+                                                                    <button
+                                                                        type="button"
+                                                                        className={block.is_completed ? 'timetableBlockCheckCompactActive' : 'timetableBlockCheckCompact'}
+                                                                        onClick={(e) => {
+                                                                            e.stopPropagation();
+                                                                            handleToggleScheduleBlock(block.id);
+                                                                        }}
+                                                                        aria-label={block.is_completed ? 'Mark incomplete' : 'Mark complete'}
+                                                                    >
+                                                                        {block.is_completed && <Check size={8} color="#FFFFFF" strokeWidth={3} />}
+                                                                    </button>
+                                                                </div>
+                                                            ) : (
+                                                                <>
+                                                                    <div className="timetableBlockHeader">
+                                                                        <span className="timetableBlockSubjectOverline" style={{ color: blockColor }}>
+                                                                            {overlineText}
+                                                                        </span>
+                                                                        <button
+                                                                            type="button"
+                                                                            className={block.is_completed ? 'timetableBlockCheckActive' : 'timetableBlockCheck'}
+                                                                            onClick={(e) => {
+                                                                                e.stopPropagation();
+                                                                                handleToggleScheduleBlock(block.id);
+                                                                            }}
+                                                                            aria-label={block.is_completed ? 'Mark incomplete' : 'Mark complete'}
+                                                                        >
+                                                                            {block.is_completed && <Check size={9} color="#FFFFFF" strokeWidth={3} />}
+                                                                        </button>
+                                                                    </div>
+                                                                    <h4 className={titleClassName}>
+                                                                        {mainTitle}
+                                                                    </h4>
+                                                                    {subtaskParentTitle !== '' && (
+                                                                        <p className="timetableBlockSubtaskParent">{subtaskParentTitle}</p>
+                                                                    )}
+                                                                    {!isShortSession && durationLabel !== '' && (
+                                                                        <span className="timetableBlockDuration">{durationLabel}</span>
+                                                                    )}
+                                                                </>
                                                             )}
                                                         </div>
                                                     );

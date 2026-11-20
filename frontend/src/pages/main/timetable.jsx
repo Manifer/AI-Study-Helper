@@ -753,14 +753,9 @@ function Timetable() {
                                                         >
                                                             {isQuizOrSummary ? (
                                                                 <div className="timetableBlockSimpleRow">
-                                                                    <div className="timetableBlockSimpleLabelGroup">
-                                                                        <span className={block.is_completed ? 'timetableBlockSimpleTitleCompleted' : 'timetableBlockSimpleTitle'} style={{ color: blockColor }}>
-                                                                            {sessionLabel}
-                                                                        </span>
-                                                                        {durationLabel !== '' && (
-                                                                            <span className="timetableBlockSimpleDuration">{durationLabel}</span>
-                                                                        )}
-                                                                    </div>
+                                                                    <span className={block.is_completed ? 'timetableBlockSimpleTitleCompleted' : 'timetableBlockSimpleTitle'} style={{ color: blockColor }}>
+                                                                        {sessionLabel}
+                                                                    </span>
                                                                     <button
                                                                         type="button"
                                                                         className={block.is_completed ? (height <= 32 ? 'timetableBlockCheckCompactActive' : 'timetableBlockCheckActive') : (height <= 32 ? 'timetableBlockCheckCompact' : 'timetableBlockCheck')}

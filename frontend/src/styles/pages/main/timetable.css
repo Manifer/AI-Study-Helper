@@ -441,15 +441,6 @@
     min-width: 0;
 }
 
-.timetableBlockSimpleLabelGroup {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    overflow: hidden;
-}
-
 .timetableBlockSimpleTitle {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     font-size: 11px;
@@ -474,15 +465,6 @@
     line-height: 1;
     text-decoration: line-through;
     opacity: 0.6;
-}
-
-.timetableBlockSimpleDuration {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    font-size: 9.5px;
-    color: #64748B;
-    font-weight: 600;
-    line-height: 1;
-    white-space: nowrap;
 }
 
 .timetableBlockCompactRow {

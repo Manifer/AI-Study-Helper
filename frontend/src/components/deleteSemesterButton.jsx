@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 import ConfirmationPopup from './confirmationPopup';
 import '../styles/components/deleteSemesterButton.css';
 
-function DeleteSemesterButton() {
+function DeleteSemesterButton({ disabled = false }) {
     const [confirmStatus, setConfirmStatus] = useState(false);
     const [loading, setLoading] = useState(false);
 
@@ -55,6 +55,7 @@ function DeleteSemesterButton() {
             <button
                 className="deleteSemesterTriggerButton"
                 type="button"
+                disabled={disabled}
                 onClick={() => setConfirmStatus(true)}
             >
                 Delete Semester

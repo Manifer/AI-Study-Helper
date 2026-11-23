@@ -428,6 +428,14 @@
     background-color: #F4F1EA;
     border-color: #B9B4A8;
 }
+
+.editSemesterTriggerButton:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    background-color: #F8F8F8;
+    border-color: #E0E0E0;
+    color: #888888;
+}
 .editSemesterActiveRow {
     display: flex;
     flex-direction: row;

@@ -362,6 +362,32 @@ def edit_semester(body: SemesterUpdateRequest, semester_id: str, current_user = 
                     })
             if class_rows:
                 supabase.table("class_sessions").insert(class_rows).execute()
+
+        blocks_check = (
+            supabase.table("schedule_blocks")
+            .select("id", count="exact", head=True)
+            .eq("semester_id", semester_id)
+            .execute()
+        )
+        tasks_check = (
+            supabase.table("tasks")
+            .select("id", count="exact", head=True)
+            .eq("semester_id", semester_id)
+            .eq("is_completed", False)
+            .execute()
+        )
+        has_blocks = blocks_check.count is not None and blocks_check.count > 0
+        has_tasks = tasks_check.count is not None and tasks_check.count > 0
+
+        if has_blocks or has_tasks:
+            generating_semesters.add(semester_id)
+            try:
+                generate_schedule_blocks(semester_id)
+            except Exception as gen_err:
+                print("Schedule regeneration after edit_semester failed:", gen_err)
+            finally:
+                generating_semesters.discard(semester_id)
+
         return {"message": "Semester edited successfully"}
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))

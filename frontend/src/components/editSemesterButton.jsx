@@ -6,7 +6,7 @@ import '../styles/components/editSemesterButton.css';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-function EditSemesterButton() {
+function EditSemesterButton({ disabled = false }) {
     const [isOpen, setIsOpen] = useState(false);
 
     const [classTimes, setClassTimes] = useState({
@@ -233,6 +233,7 @@ function EditSemesterButton() {
             <button
                 className="editSemesterTriggerButton"
                 type="button"
+                disabled={disabled}
                 onClick={handleOpen}
             >
                 Edit Semester

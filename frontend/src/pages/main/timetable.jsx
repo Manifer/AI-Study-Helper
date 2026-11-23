@@ -22,6 +22,9 @@ function Timetable() {
     const [selectedBlock, setSelectedBlock] = useState(null);
     const [taskToDelete, setTaskToDelete] = useState(null);
     const [deleteLoading, setDeleteLoading] = useState(false);
+    const [activeSemesterId, setActiveSemesterId] = useState(() => {
+        return localStorage.getItem('activeSemesterId') || '';
+    });
     const [isGeneratingSchedule, setIsGeneratingSchedule] = useState(() => {
         return localStorage.getItem('isGeneratingSchedule') === 'true';
     });
@@ -37,11 +40,13 @@ function Timetable() {
 
     const loadTimetableData = async (semesterId, showPageSpinner = true) => {
         if (!semesterId) {
+            setActiveSemesterId('');
             if (showPageSpinner) {
                 setLoading(false);
             }
             return;
         }
+        setActiveSemesterId(semesterId);
         if (showPageSpinner) {
             setLoading(true);
         }
@@ -149,6 +154,7 @@ function Timetable() {
 
         const handleSemesterChange = () => {
             const currentSemesterId = localStorage.getItem('activeSemesterId');
+            setActiveSemesterId(currentSemesterId || '');
             if (currentSemesterId) {
                 loadTimetableData(currentSemesterId);
             } else {
@@ -558,8 +564,8 @@ function Timetable() {
                 </div>
                 <div className="timetableHeaderActions">
                     <CreateSemesterButton />
-                    <EditSemesterButton />
-                    <DeleteSemesterButton />
+                    <EditSemesterButton disabled={!activeSemesterId} />
+                    <DeleteSemesterButton disabled={!activeSemesterId} />
                 </div>
             </div>
 

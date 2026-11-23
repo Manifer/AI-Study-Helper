@@ -38,7 +38,7 @@ function SummaryPopup({id, title, subject, date, overview, glossary, keyConcepts
                             {glossary && glossary.map((g, idx) => (
                                 <div className='glossary' key={idx}>
                                     <p className='glossaryHeader'>{g.term}</p>
-                                    <p className='contentBody'>- {g.definition}</p>
+                                    <p className='contentBody'>{g.definition}</p>
                                 </div>
                             ))}
                         </div>

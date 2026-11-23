@@ -45,6 +45,11 @@ function NavigationBar() {
                     setSelectedSemesterId(active.id);
                     localStorage.setItem('activeSemesterId', active.id);
                     window.dispatchEvent(new Event('activeSemesterChanged'));
+                } else {
+                    setSemesters([]);
+                    setSelectedSemesterId('');
+                    localStorage.removeItem('activeSemesterId');
+                    window.dispatchEvent(new Event('activeSemesterChanged'));
                 }
             } catch (err) {
                 console.error('Failed to load semesters from FastAPI backend:', err);

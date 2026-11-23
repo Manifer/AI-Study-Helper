@@ -43,7 +43,7 @@ function Subjects() {
     const [subject, setSubject] = useState(null);
     const [subjects, setSubjects] = useState([]);
     const [cache, setCache] = useState({});
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(false);
 
     const [summaryPopupStatus, setSummaryPopupStatus] = useState(false);
     const [selectedSummary, setSelectedSummary] = useState(null);
@@ -200,6 +200,7 @@ function Subjects() {
     useEffect(() => {
         async function loadData(semesterId) {
             if (!semesterId) {
+                setLoading(false);
                 return;
             }
             setLoading(true);
@@ -302,13 +303,15 @@ function Subjects() {
         if (activeSemesterId) {
             loadData(activeSemesterId);
         } else {
-            setLoading(true);
+            setLoading(false);
         }
 
         const handleSemesterChange = () => {
             const currentSemesterId = localStorage.getItem('activeSemesterId');
             if (currentSemesterId) {
                 loadData(currentSemesterId);
+            } else {
+                setLoading(false);
             }
         };
 

@@ -16,7 +16,7 @@ function Dashboard() {
     const [subjectMasteries, setSubjectMasteries] = useState([]);
     const [upcomingDeadlines, setUpcomingDeadlines] = useState([]);
     const [recentQuizzes, setRecentQuizzes] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(false);
     const [weeklyRecap, setWeeklyRecap] = useState(null);
     const [semesterInfo, setSemesterInfo] = useState('Active Semester');
     const [currentWeekNumber, setCurrentWeekNumber] = useState(0);
@@ -64,6 +64,7 @@ function Dashboard() {
         async function loadDashboardData(semesterId) {
             const token = localStorage.getItem('access_token');
             if (!semesterId || !token) {
+                setLoading(false);
                 return;
             }
             setLoading(true);
@@ -193,13 +194,15 @@ function Dashboard() {
         if (activeSemesterId) {
             loadDashboardData(activeSemesterId);
         } else {
-            setLoading(true);
+            setLoading(false);
         }
 
         const handleSemesterChange = () => {
             const currentSemesterId = localStorage.getItem('activeSemesterId');
             if (currentSemesterId) {
                 loadDashboardData(currentSemesterId);
+            } else {
+                setLoading(false);
             }
         };
 

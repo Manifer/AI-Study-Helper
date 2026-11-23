@@ -26,7 +26,10 @@ function Timetable() {
         return localStorage.getItem('isGeneratingSchedule') === 'true';
     });
     const [loading, setLoading] = useState(() => {
-        return localStorage.getItem('isGeneratingSchedule') === 'true' ? false : true;
+        const storedGen = localStorage.getItem('isGeneratingSchedule') === 'true';
+        const hasSem = Boolean(localStorage.getItem('activeSemesterId'));
+        if (storedGen) return false;
+        return hasSem;
     });
     const debounceTimersRef = useRef({});
     const gridScrollRef = useRef(null);
@@ -34,6 +37,9 @@ function Timetable() {
 
     const loadTimetableData = async (semesterId, showPageSpinner = true) => {
         if (!semesterId) {
+            if (showPageSpinner) {
+                setLoading(false);
+            }
             return;
         }
         if (showPageSpinner) {
@@ -138,13 +144,15 @@ function Timetable() {
                     .catch(() => {});
             }
         } else {
-            setLoading(true);
+            setLoading(false);
         }
 
         const handleSemesterChange = () => {
             const currentSemesterId = localStorage.getItem('activeSemesterId');
             if (currentSemesterId) {
                 loadTimetableData(currentSemesterId);
+            } else {
+                setLoading(false);
             }
         };
 

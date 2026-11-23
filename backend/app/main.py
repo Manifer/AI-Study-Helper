@@ -1658,7 +1658,7 @@ def get_timetable_generation_status(semester_id: str):
     return {"is_generating": semester_id in generating_semesters}
 
 @app.post("/api/add_task", tags=["Tasks"])
-def addTask(body: TaskCreateBody, background_tasks: BackgroundTasks):
+def addTask(body: TaskCreateBody):
     try:
         existing_task = (
             supabase.table("tasks")
@@ -1700,9 +1700,18 @@ def addTask(body: TaskCreateBody, background_tasks: BackgroundTasks):
                 insertSubTask = supabase.table("task_items").insert(subtask_rows).execute()
                 subtask_data = insertSubTask.data
 
-        background_tasks.add_task(run_background_generation, body.semester_id)
+        generating_semesters.add(body.semester_id)
+        try:
+            generated_blocks = generate_schedule_blocks(body.semester_id)
+        finally:
+            generating_semesters.discard(body.semester_id)
 
-        return {"message": "Task created successfully", "task": insertTask.data, "subtasks": subtask_data}
+        return {
+            "message": "Task created successfully",
+            "task": insertTask.data,
+            "subtasks": subtask_data,
+            "schedule_blocks": generated_blocks
+        }
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 

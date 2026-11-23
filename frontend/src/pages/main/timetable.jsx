@@ -105,8 +105,8 @@ function Timetable() {
                         clearInterval(generationPollIntervalRef.current);
                         generationPollIntervalRef.current = null;
                         localStorage.setItem('isGeneratingSchedule', 'false');
-                        setIsGeneratingSchedule(false);
                         await loadTimetableData(semesterId, false);
+                        setIsGeneratingSchedule(false);
                     }
                 }
             } catch (err) {
@@ -382,24 +382,80 @@ function Timetable() {
         ]);
     };
 
-    const handleAddTask = (newTask, newSubtasks) => {
-        const matchedSubject = subjects.find((s) => s.id === newTask.subject_id);
-        const subjectName = matchedSubject ? matchedSubject.name : '';
-
-        setTasks((prev) => [
-            ...prev,
-            { ...newTask, subject_name: subjectName }
-        ]);
-
-        if (newSubtasks && newSubtasks.length > 0) {
-            setSubtasks((prev) => [...prev, ...newSubtasks]);
-        }
-
-        const currentSemesterId = localStorage.getItem('activeSemesterId');
-        if (currentSemesterId) {
-            localStorage.setItem('isGeneratingSchedule', 'true');
+    const handleAddTask = async (param1, param2, param3) => {
+        if (param1 && param1.title && param1.semester_id && !param1.id) {
             setIsGeneratingSchedule(true);
-            startGenerationPolling(currentSemesterId);
+            try {
+                const token = localStorage.getItem('access_token');
+                const response = await fetch(`${API_BASE_URL}/api/add_task`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify(param1)
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    const createdTask = data.task && data.task[0] ? data.task[0] : null;
+                    const createdSubtasks = data.subtasks || [];
+                    const createdBlocks = data.schedule_blocks || [];
+
+                    if (createdTask) {
+                        const matchedSubject = subjects.find((s) => s.id === createdTask.subject_id);
+                        const subjectName = matchedSubject ? matchedSubject.name : '';
+                        setTasks((prev) => [...prev, { ...createdTask, subject_name: subjectName }]);
+                    }
+
+                    if (createdSubtasks.length > 0) {
+                        setSubtasks((prev) => [...prev, ...createdSubtasks]);
+                    }
+
+                    if (createdBlocks.length > 0) {
+                        setScheduleBlocks(createdBlocks);
+                    } else {
+                        const semId = param1.semester_id || localStorage.getItem('activeSemesterId');
+                        await loadTimetableData(semId, false);
+                    }
+                } else {
+                    const errData = await response.json();
+                    alert(`Error: ${errData.detail || 'Failed to add task'}`);
+                }
+            } catch (err) {
+                console.error('Error adding task:', err);
+                alert('Could not connect to the server.');
+            } finally {
+                setIsGeneratingSchedule(false);
+            }
+        } else {
+            const newTask = param1;
+            const newSubtasks = param2 || [];
+            const newBlocks = param3 || [];
+
+            const matchedSubject = subjects.find((s) => s.id === newTask.subject_id);
+            const subjectName = matchedSubject ? matchedSubject.name : '';
+
+            setTasks((prev) => [
+                ...prev,
+                { ...newTask, subject_name: subjectName }
+            ]);
+
+            if (newSubtasks && newSubtasks.length > 0) {
+                setSubtasks((prev) => [...prev, ...newSubtasks]);
+            }
+
+            if (newBlocks && newBlocks.length > 0) {
+                setScheduleBlocks(newBlocks);
+                setIsGeneratingSchedule(false);
+            } else {
+                const currentSemesterId = localStorage.getItem('activeSemesterId');
+                if (currentSemesterId) {
+                    localStorage.setItem('isGeneratingSchedule', 'true');
+                    setIsGeneratingSchedule(true);
+                    startGenerationPolling(currentSemesterId);
+                }
+            }
         }
     };
 

@@ -61,7 +61,6 @@ function AddTaskPopup({ onClose, existingTasks = [], subjects = [], onAddTask })
             return;
         }
 
-        const token = localStorage.getItem('access_token');
         const activeSemesterId = localStorage.getItem('activeSemesterId');
         if (!activeSemesterId) {
             alert('No active semester found.');
@@ -78,35 +77,12 @@ function AddTaskPopup({ onClose, existingTasks = [], subjects = [], onAddTask })
             subtasks: subtasks
         };
 
-        setLoading(true);
+        if (onClose) {
+            onClose();
+        }
 
-        try {
-            const response = await fetch(`${API_BASE_URL}/api/add_task`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify(payload)
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                if (onAddTask && data.task && data.task[0]) {
-                    await onAddTask(data.task[0], data.subtasks || []);
-                }
-                if (onClose) {
-                    onClose();
-                }
-            } else {
-                const errorData = await response.json();
-                alert(`Error: ${errorData.detail || 'Failed to add task'}`);
-                setLoading(false);
-            }
-        } catch (err) {
-            console.error('Network error creating task:', err);
-            alert('Could not connect to the server.');
-            setLoading(false);
+        if (onAddTask) {
+            onAddTask(payload);
         }
     };
 

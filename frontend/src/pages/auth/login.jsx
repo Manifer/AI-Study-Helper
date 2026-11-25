@@ -88,6 +88,8 @@ function Login() {
         if (data.session?.access_token) {
             localStorage.setItem('access_token', data.session.access_token);
         }
+        localStorage.removeItem('activeSemesterId');
+        localStorage.removeItem('isGeneratingSchedule');
         if (data.session) {
             await supabase.auth.setSession({
                 access_token: data.session.access_token,
@@ -115,6 +117,8 @@ function Login() {
                         }
                     }
                     localStorage.setItem('activeSemesterId', activeSemester.id);
+                } else {
+                    localStorage.removeItem('activeSemesterId');
                 }
             }
         } catch (fetchErr) {

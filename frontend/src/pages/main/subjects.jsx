@@ -104,7 +104,7 @@ function Subjects() {
 
     const handleFileUpload = async (event) => {
         const file = event.target.files[0];
-        if (!file) {
+        if (!file || !subject?.id) {
             return;
         }
 
@@ -237,6 +237,8 @@ function Subjects() {
                 setSubjects(subjectsList);
 
                 if (subjectsList.length === 0) {
+                    setSubject(null);
+                    setCache({});
                     return;
                 }
                 setSubject(subjectsList[0]);
@@ -311,6 +313,9 @@ function Subjects() {
             if (currentSemesterId) {
                 loadData(currentSemesterId);
             } else {
+                setSubjects([]);
+                setSubject(null);
+                setCache({});
                 setLoading(false);
             }
         };
@@ -556,6 +561,7 @@ function Subjects() {
                 <button
                     type="button"
                     className="manageSubjectsButton"
+                    disabled={subjects.length === 0}
                     onClick={() => setManageSubjectsPopupStatus(true)}
                 >
                     Manage Subjects
@@ -604,8 +610,15 @@ function Subjects() {
                 </div>
             </div>
             <div>
-                {
-                   activeTab === "summaries" ? (
+                {subjects.length === 0 ? (
+                    <div className='emptySubjectsState'>
+                        <BookOpen size={32} color="#1F5FA8" />
+                        <p className='emptySubjectsTitle'>No subjects added yet</p>
+                        <p className='emptySubjectsSubtitle'>
+                            Add a subject above to start uploading lecture notes and generating quizzes.
+                        </p>
+                    </div>
+                ) : activeTab === "summaries" ? (
                     <div className='cardGrid'>
                         {summaries.filter(Boolean).map((sum) => (
                         <button

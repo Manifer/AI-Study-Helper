@@ -2,11 +2,12 @@ import { API_BASE_URL } from '../lib/api';
 import { useState } from 'react';
 import { GraduationCap, X, Plus, Check } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import LogoutButton from './logoutButton';
 import '../styles/components/createSemesterButton.css';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-function CreateSemesterButton() {
+function CreateSemesterButton({ isOnboarding = false, forceOpen = false }) {
     const [isOpen, setIsOpen] = useState(false);
     const [semesterName, setSemesterName] = useState('');
     const [startDate, setStartDate] = useState('');
@@ -180,18 +181,25 @@ function CreateSemesterButton() {
         }
     };
 
+    const modalOpen = forceOpen || isOpen;
+
     return (
         <>
-            <button
-                className="createSemesterTriggerButton"
-                type="button"
-                onClick={() => setIsOpen(true)}
-            >
-                Create Semester
-            </button>
+            {!isOnboarding && (
+                <button
+                    className="createSemesterTriggerButton"
+                    type="button"
+                    onClick={() => setIsOpen(true)}
+                >
+                    Create Semester
+                </button>
+            )}
 
-            {isOpen && (
-                <div className="createSemesterModalBackdrop" onClick={() => setIsOpen(false)}>
+            {modalOpen && (
+                <div
+                    className="createSemesterModalBackdrop"
+                    onClick={isOnboarding ? undefined : () => setIsOpen(false)}
+                >
                     <div
                         className="createSemesterCard"
                         onClick={(e) => e.stopPropagation()}
@@ -199,14 +207,18 @@ function CreateSemesterButton() {
                         aria-modal="true"
                     >
                         <div className="createSemesterCloseRow">
-                            <button
-                                className="createSemesterCloseButton"
-                                type="button"
-                                onClick={() => setIsOpen(false)}
-                                aria-label="Close"
-                            >
-                                <X size={20} />
-                            </button>
+                            {isOnboarding ? (
+                                <LogoutButton />
+                            ) : (
+                                <button
+                                    className="createSemesterCloseButton"
+                                    type="button"
+                                    onClick={() => setIsOpen(false)}
+                                    aria-label="Close"
+                                >
+                                    <X size={20} />
+                                </button>
+                            )}
                         </div>
 
                         <div className="createSemesterHeader">
@@ -214,6 +226,11 @@ function CreateSemesterButton() {
                                 <GraduationCap size={28} />
                             </div>
                             <h2 className="createSemesterTitle">Create Semester</h2>
+                            {isOnboarding && (
+                                <p className="createSemesterSubtitle">
+                                    Welcome! Set up your first semester to get started.
+                                </p>
+                            )}
                         </div>
 
                         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

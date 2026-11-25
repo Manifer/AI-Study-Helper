@@ -77,9 +77,17 @@
     margin-left: auto;
 }
 
-.manageSubjectsButton:hover {
+.manageSubjectsButton:hover:not(:disabled) {
     background-color: #F4F1EA;
     border-color: #B9B4A8;
+}
+
+.manageSubjectsButton:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    background-color: #F8F8F8;
+    border-color: #E0E0E0;
+    color: #888888;
 }
 
 .subjectPill {
@@ -459,4 +467,33 @@
     text-align: end;
     background-color: #D9E8F7;
     padding: 5px;
+}
+
+.emptySubjectsState {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 10px;
+    padding: 48px 24px;
+    background-color: #FAF9F6;
+    border: 1.5px dashed #D6D1C4;
+    border-radius: 16px;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+}
+
+.emptySubjectsTitle {
+    margin: 0;
+    font-size: 18px;
+    font-weight: bold;
+    color: #111111;
+}
+
+.emptySubjectsSubtitle {
+    margin: 0;
+    font-size: 14.5px;
+    color: #555555;
+    max-width: 420px;
+    line-height: 1.5;
 }

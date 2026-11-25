@@ -2,6 +2,7 @@ import { API_BASE_URL } from '../lib/api';
 import { useState, useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
 import LogoutButton from './logoutButton';
+import CreateSemesterButton from './createSemesterButton';
 import { Calendar, BookOpen, LayoutDashboard, GraduationCap, ChevronDown } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import '../styles/components/navigationBar.css';
@@ -10,6 +11,7 @@ function NavigationBar() {
     const [semesters, setSemesters] = useState([]);
     const [selectedSemesterId, setSelectedSemesterId] = useState('');
     const [loading, setLoading] = useState(true);
+    const [semestersFetched, setSemestersFetched] = useState(false);
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const dropdownRef = useRef(null);
 
@@ -37,6 +39,7 @@ function NavigationBar() {
 
                 const result = await response.json();
                 const semesterList = result.semester || result.semesters || [];
+                setSemestersFetched(true);
 
                 if (semesterList && semesterList.length > 0) {
                     setSemesters(semesterList);
@@ -82,6 +85,7 @@ function NavigationBar() {
     };
 
     const currentSemester = semesters.find((s) => s.id === selectedSemesterId);
+    const requiresOnboarding = !loading && semestersFetched && semesters.length === 0;
 
     return (
         <div className='navContainer'>
@@ -156,6 +160,10 @@ function NavigationBar() {
             </div>
 
             <LogoutButton />
+
+            {requiresOnboarding && (
+                <CreateSemesterButton isOnboarding forceOpen />
+            )}
         </div>
     );
 }

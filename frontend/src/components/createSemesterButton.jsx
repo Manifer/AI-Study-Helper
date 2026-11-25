@@ -138,8 +138,8 @@ function CreateSemesterButton({ isOnboarding = false, forceOpen = false }) {
             alert('Please select a finish date.');
             return;
         }
-        if (startDate > endDate) {
-            alert('Start date cannot be after finish date.');
+        if (endDate <= startDate) {
+            alert('Finish date must be after start date.');
             return;
         }
 
@@ -182,6 +182,22 @@ function CreateSemesterButton({ isOnboarding = false, forceOpen = false }) {
     };
 
     const modalOpen = forceOpen || isOpen;
+
+    const shiftIsoDate = (dateStr, days) => {
+        if (!dateStr) return undefined;
+        const parts = dateStr.split('-');
+        if (parts.length !== 3) return undefined;
+        const year = Number(parts[0]);
+        const month = Number(parts[1]);
+        const day = Number(parts[2]);
+        if (!year || !month || !day || year < 1000) return undefined;
+        const utcDate = new Date(Date.UTC(year, month - 1, day + days));
+        return utcDate.toISOString().split('T')[0];
+    };
+
+    const minEndDate = shiftIsoDate(startDate, 1);
+    const maxStartDate = shiftIsoDate(endDate, -1);
+    const isDateOrderInvalid = Boolean(startDate && endDate && endDate <= startDate);
 
     return (
         <>
@@ -265,6 +281,7 @@ function CreateSemesterButton({ isOnboarding = false, forceOpen = false }) {
                                             className="createSemesterDateInput"
                                             type="date"
                                             required
+                                            max={maxStartDate}
                                             value={startDate}
                                             onChange={(e) => setStartDate(e.target.value)}
                                         />
@@ -275,11 +292,17 @@ function CreateSemesterButton({ isOnboarding = false, forceOpen = false }) {
                                             className="createSemesterDateInput"
                                             type="date"
                                             required
+                                            min={minEndDate}
                                             value={endDate}
                                             onChange={(e) => setEndDate(e.target.value)}
                                         />
                                     </div>
                                 </div>
+                                {isDateOrderInvalid && (
+                                    <p className="createSemesterDateError">
+                                        Finish date must be after start date.
+                                    </p>
+                                )}
                             </div>
 
                             <div className="createSemesterSectionCard">
@@ -421,7 +444,7 @@ function CreateSemesterButton({ isOnboarding = false, forceOpen = false }) {
                                 </div>
                             </div>
 
-                            <button className="createSemesterSubmitButton" type="submit">
+                            <button className="createSemesterSubmitButton" type="submit" disabled={isDateOrderInvalid}>
                                 Create semester
                             </button>
                         </form>

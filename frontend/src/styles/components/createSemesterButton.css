@@ -413,8 +413,14 @@
     margin-top: 8px;
 }
 
-.createSemesterSubmitButton:hover {
+.createSemesterSubmitButton:hover:not(:disabled) {
     background-color: #333333;
+}
+
+.createSemesterSubmitButton:disabled {
+    background-color: #999999;
+    cursor: not-allowed;
+    opacity: 0.65;
 }
 
 .createSemesterTriggerButton {
@@ -472,4 +478,11 @@
 
 .createSemesterDateInput:focus {
     border-color: #1F5FA8;
+}
+
+.createSemesterDateError {
+    font-family: inherit;
+    font-size: 13px;
+    color: #DC2626;
+    margin: 0;
 }

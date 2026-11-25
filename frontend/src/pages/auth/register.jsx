@@ -1,6 +1,7 @@
 import { API_BASE_URL } from '../../lib/api';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { supabase } from '../../lib/supabase';
 import reactLogo from '../../assets/react.svg';
 import '../../styles/pages/auth/register.css';
 
@@ -98,8 +99,20 @@ function Register() {
         }
         console.log('Registration success:', data);
 
-        if (data?.session) {
-            navigate('/register'); // Will become /timetable once created
+        if (data && data.session && data.session.access_token) {
+            const accessToken = data.session.access_token;
+            const refreshToken = data.session.refresh_token;
+
+            localStorage.setItem('access_token', accessToken);
+            localStorage.removeItem('activeSemesterId');
+            localStorage.removeItem('isGeneratingSchedule');
+
+            await supabase.auth.setSession({
+                access_token: accessToken,
+                refresh_token: refreshToken
+            });
+
+            navigate('/timetable');
         } else {
             alert('Registration successful! Please check your email to confirm your account.');
             navigate('/login');
@@ -159,7 +172,7 @@ function Register() {
                 </div>
                 <div className='registerLogin'>
                     <button type="button" className="loginButton" onClick={handleRegister} disabled={loading}>
-                        Create Account
+                        {loading ? 'Creating account...' : 'Create Account'}
                     </button>
                     <p>
                         Already have an account? <Link to="/login">Login</Link>

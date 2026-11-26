@@ -90,6 +90,7 @@ function Subjects() {
     const quizzes = filterValue === "Oldest" ? [...rawQuizzes].reverse() : rawQuizzes;
 
     const [quizActive, setQuizActive] = useState(false);
+    const [reviewAttempt, setReviewAttempt] = useState(null);
     const [manageSubjectsPopupStatus, setManageSubjectsPopupStatus] = useState(false);
     const [addSubjectPopupStatus, setAddSubjectPopupStatus] = useState(false);
     const getMaxVisiblePills = () => {
@@ -275,6 +276,13 @@ function Subjects() {
     };
 
     const startQuiz = () => {
+        setReviewAttempt(null);
+        setQuizInfoPopupStatus(false);
+        setQuizActive(true);
+    };
+
+    const handleReviewAttempt = (attempt) => {
+        setReviewAttempt(attempt);
         setQuizInfoPopupStatus(false);
         setQuizActive(true);
     };
@@ -585,21 +593,31 @@ function Subjects() {
                         questionsCount={quizQuestions.filter(q => q && q.quiz_id === selectedQuiz.id).length}
                         date={formatDate(selectedQuiz.created_at)}
                         summary={selectedQuizSummary?.title}
-                        onClose={() => setQuizInfoPopupStatus(false)}
+                        onClose={() => {
+                            setQuizInfoPopupStatus(false);
+                            setReviewAttempt(null);
+                        }}
                         startQuiz={startQuiz}
+                        onReviewAttempt={handleReviewAttempt}
                     />
                 </div>
             )}
             {quizActive && selectedQuiz && (
                 <div>
                     <QuizPopup
+                        key={reviewAttempt ? `review-${reviewAttempt.id}` : `quiz-${selectedQuiz.id}`}
                         title={selectedQuiz.title}
                         subject={subject?.name}
                         subjectId={subject?.id}
                         quiz={quizQuestions.filter(q => q && q.quiz_id === selectedQuiz.id)}
-                        onClose={() => {setQuizActive(false), setQuizInfoPopupStatus(true)}}
+                        onClose={() => {
+                            setQuizActive(false);
+                            setReviewAttempt(null);
+                            setQuizInfoPopupStatus(true);
+                        }}
                         onSubmit={handleQuizSubmit}
                         isSubmitting={isSubmittingQuiz}
+                        reviewAnswers={reviewAttempt ? reviewAttempt.answers : null}
                     />
                 </div>
             )}

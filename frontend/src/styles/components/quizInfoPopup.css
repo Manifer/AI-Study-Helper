@@ -229,6 +229,40 @@
     font-weight: bold;
     padding: 6px 14px;
     border-radius: 999px;
+    margin: 0;
+}
+
+.attemptCardClickable {
+    width: 100%;
+    background-color: #FFFFFF;
+    text-align: left;
+    font-family: inherit;
+    color: inherit;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.attemptCardClickable:hover {
+    background-color: #FAF8F4;
+    border-color: #D5CEBE;
+}
+
+.attemptCardRight {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+}
+
+.attemptReviewBadge {
+    background-color: #F4F1EA;
+    color: #555555;
+    border: 1px solid #D5CEBE;
+    font-size: 13px;
+    font-weight: bold;
+    padding: 5px 12px;
+    border-radius: 999px;
 }
 
 .quizInfoFooter {

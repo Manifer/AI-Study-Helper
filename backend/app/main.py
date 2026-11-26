@@ -1303,6 +1303,7 @@ class QuizAttemptSubmission(BaseModel):
     total_questions: int
     correct_answers: int
     score: float
+    answers: Optional[Dict[str, Optional[str]]] = None
 
 @app.post("/api/quiz_attempts", tags=["Quizzes"])
 def submit_quiz_attempt(body: QuizAttemptSubmission, current_user = Depends(get_current_user)):
@@ -1310,9 +1311,17 @@ def submit_quiz_attempt(body: QuizAttemptSubmission, current_user = Depends(get_
         "quiz_id": body.quiz_id,
         "score": body.score,
         "total_questions": body.total_questions,
-        "correct_answers": body.correct_answers
+        "correct_answers": body.correct_answers,
+        "answers": body.answers
     }
-    attempt_response = supabase.table("quiz_attempts").insert(attempt_payload).execute()
+    try:
+        attempt_response = supabase.table("quiz_attempts").insert(attempt_payload).execute()
+    except Exception as insert_err:
+        if "answers" in str(insert_err):
+            attempt_payload.pop("answers", None)
+            attempt_response = supabase.table("quiz_attempts").insert(attempt_payload).execute()
+        else:
+            raise
     if not attempt_response.data:
         raise HTTPException(status_code=500, detail="Failed to save quiz attempt")
     new_attempt = attempt_response.data[0]

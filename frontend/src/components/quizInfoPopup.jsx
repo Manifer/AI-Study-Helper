@@ -2,7 +2,7 @@ import '../styles/components/quizInfoPopup.css'
 import { CircleX, File, Trash } from 'lucide-react';
 import { formatDate } from '../utils/formatDate';
 
-function QuizInfoPopup({title, subject, attempts = [], questionsCount, date, summary, onClose, startQuiz}) {
+function QuizInfoPopup({title, subject, attempts = [], questionsCount, date, summary, onClose, startQuiz, onReviewAttempt}) {
 
     const sortedAttempts = [...attempts].sort((firstAttempt, secondAttempt) => {
         const firstTime = firstAttempt && firstAttempt.completed_at ? new Date(firstAttempt.completed_at).getTime() : 0;
@@ -57,13 +57,30 @@ function QuizInfoPopup({title, subject, attempts = [], questionsCount, date, sum
                             <div className='attemptHistoryList'>
                                 {sortedAttempts.map((a, index) => (
                                     <div key={a.id}>
-                                        <div className='attemptCard'>
-                                            <div>
-                                                <p className='attemptCardTitle'>Attempt {sortedAttempts.length - index}</p>
-                                                <p className='attemptCardDate'>{formatDate(a.completed_at)}</p>
+                                        {a.answers && onReviewAttempt ? (
+                                            <button
+                                                type='button'
+                                                className='attemptCard attemptCardClickable'
+                                                onClick={() => onReviewAttempt(a)}
+                                            >
+                                                <div>
+                                                    <p className='attemptCardTitle'>Attempt {sortedAttempts.length - index}</p>
+                                                    <p className='attemptCardDate'>{formatDate(a.completed_at)}</p>
+                                                </div>
+                                                <div className='attemptCardRight'>
+                                                    <span className='attemptReviewBadge'>Review</span>
+                                                    <p className='attemptCardScore'>{a.total_questions > 0 ? `${Math.round((a.correct_answers / a.total_questions) * 100)}%` : '0%'}</p>
+                                                </div>
+                                            </button>
+                                        ) : (
+                                            <div className='attemptCard'>
+                                                <div>
+                                                    <p className='attemptCardTitle'>Attempt {sortedAttempts.length - index}</p>
+                                                    <p className='attemptCardDate'>{formatDate(a.completed_at)}</p>
+                                                </div>
+                                                <p className='attemptCardScore'>{a.total_questions > 0 ? `${Math.round((a.correct_answers / a.total_questions) * 100)}%` : '0%'}</p>
                                             </div>
-                                            <p className='attemptCardScore'>{a.total_questions > 0 ? `${Math.round((a.correct_answers / a.total_questions) * 100)}%` : '0%'}</p>
-                                        </div>
+                                        )}
                                     </div>
                                 ))}
                             </div>

@@ -674,6 +674,17 @@ function Timetable() {
                         </div>
                     </div>
 
+                    {activeSubjects && activeSubjects.length > 0 && (
+                        <div className="timetableSubjectLegend">
+                            {activeSubjects.map((s) => (
+                                <div key={s.id} className="timetableLegendChip">
+                                    <span className="timetableLegendDot" style={{ backgroundColor: s.color || '#3B82F6' }} />
+                                    <span className="timetableLegendText">{s.name}</span>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
                     <div className="timetableBox">
                         {isGeneratingSchedule && (
                             <div className="timetableBoxLoadingOverlay">
@@ -961,17 +972,6 @@ function Timetable() {
                             </div>
                         </div>
                     </div>
-
-                    {activeSubjects && activeSubjects.length > 0 && (
-                        <div className="timetableSubjectLegend">
-                            {activeSubjects.map((s) => (
-                                <div key={s.id} className="timetableLegendChip">
-                                    <span className="timetableLegendDot" style={{ backgroundColor: s.color || '#3B82F6' }} />
-                                    <span className="timetableLegendText">{s.name}</span>
-                                </div>
-                            ))}
-                        </div>
-                    )}
                 </div>
 
                 <div className="timetableRightSection">

@@ -2,7 +2,7 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
-    height: 100%;
+    height: max(100%, 840px);
     box-sizing: border-box;
     font-family: Georgia, 'Times New Roman', Times, serif;
 }

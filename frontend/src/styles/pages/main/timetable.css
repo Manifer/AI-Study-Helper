@@ -182,6 +182,10 @@
     font-weight: bold;
     color: #111111;
     user-select: none;
+    width: 240px;
+    text-align: center;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .timetableBox {

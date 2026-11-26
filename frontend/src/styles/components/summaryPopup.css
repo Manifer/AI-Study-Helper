@@ -70,22 +70,11 @@
     margin-bottom: 0;
 }
 
-.headerButtonPen {
-    border: none;
-    background-color: transparent;
-    cursor: pointer;
-    flex-shrink: 0;
-}
-
 .headerButtonClose {
     border: none;
     background-color: transparent;
     cursor: pointer;
     flex-shrink: 0;
-}
-
-.headerButtonPen:hover {
-    color: blue;
 }
 
 .headerButtonClose:hover {

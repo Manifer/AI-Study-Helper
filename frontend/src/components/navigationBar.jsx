@@ -47,12 +47,17 @@ function NavigationBar() {
                     const active = semesterList.find((s) => s.id === savedId) || semesterList.find((s) => s.is_active) || semesterList[0];
                     setSelectedSemesterId(active.id);
                     localStorage.setItem('activeSemesterId', active.id);
-                    window.dispatchEvent(new Event('activeSemesterChanged'));
+                    if (savedId !== active.id) {
+                        window.dispatchEvent(new Event('activeSemesterChanged'));
+                    }
                 } else {
+                    const hadSavedSemester = Boolean(localStorage.getItem('activeSemesterId'));
                     setSemesters([]);
                     setSelectedSemesterId('');
                     localStorage.removeItem('activeSemesterId');
-                    window.dispatchEvent(new Event('activeSemesterChanged'));
+                    if (hadSavedSemester) {
+                        window.dispatchEvent(new Event('activeSemesterChanged'));
+                    }
                 }
             } catch (err) {
                 console.error('Failed to load semesters from FastAPI backend:', err);

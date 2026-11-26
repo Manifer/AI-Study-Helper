@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import '../styles/components/summaryPopup.css'
-import { PencilLine, CircleX } from 'lucide-react';
+import { CircleX } from 'lucide-react';
 
 function SummaryPopup({id, title, subject, date, overview, glossary, keyConcepts, onClose, isGeneratingQuiz, handleGenerateQuiz}) {
 
@@ -14,9 +14,6 @@ function SummaryPopup({id, title, subject, date, overview, glossary, keyConcepts
                     <div className='headerRow'>
                         <div className='titleIcon'>
                             <p className='summaryTitle' title={title}>{title}</p>
-                            <button className='headerButtonPen'>
-                                <PencilLine size={20}/>
-                            </button>
                         </div>
                         <button className='headerButtonClose' onClick={() => onClose()}>
                             <CircleX size={30}/>

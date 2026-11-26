@@ -23,6 +23,28 @@ function calculateAverageQuizScore(scores) {
     return Math.min(100, Math.max(0, Math.round(avg)));
 }
 
+function formatLastStudied(timestamp) {
+    if (!timestamp) {
+        return 'Not studied yet';
+    }
+    const studiedDate = new Date(timestamp);
+    if (Number.isNaN(studiedDate.getTime())) {
+        return 'Not studied yet';
+    }
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const studiedDay = new Date(studiedDate);
+    studiedDay.setHours(0, 0, 0, 0);
+    const diffDays = Math.round((today.getTime() - studiedDay.getTime()) / (1000 * 60 * 60 * 24));
+    if (diffDays <= 0) {
+        return 'Last studied today';
+    }
+    if (diffDays === 1) {
+        return 'Last studied yesterday';
+    }
+    return `Last studied ${diffDays} days ago`;
+}
+
 function Subjects() {
 
     const navigate = useNavigate();
@@ -57,6 +79,7 @@ function Subjects() {
 
     const [filterValue, setFilterValue] = useState("Newest");
     const currentMasteryScore = cache[subject?.id]?.masteryScore ?? 0;
+    const currentLastStudied = cache[subject?.id]?.lastStudiedAt ?? null;
 
     const rawSummaries = cache[subject?.id]?.summaries || [];
     const rawQuizzes = cache[subject?.id]?.quizzes || [];
@@ -94,7 +117,8 @@ function Subjects() {
                 quizzes: [],
                 quizAttempts: [],
                 quizQuestions: [],
-                masteryScore: 0
+                masteryScore: 0,
+                lastStudiedAt: null
             }
         }));
         if (!subject) {
@@ -129,18 +153,35 @@ function Subjects() {
                 body: formData
             });
 
-            const data = await response.json();
+            let data = null;
+            try {
+                data = await response.json();
+            } catch (parseErr) {
+                data = null;
+            }
 
             if (!response.ok) {
                 if (response.status === 401) {
                     navigate('/login');
                     return;
                 }
-                throw new Error(data.detail || 'Failed to summarize document');
+                const errorDetail = data && data.detail ? data.detail : `Server responded with status ${response.status}`;
+                throw new Error(errorDetail);
+            }
+
+            if (!data || !data.summary || !data.quiz) {
+                throw new Error('Unexpected response from server while summarizing document.');
             }
 
             setCache((previousCache) => {
-                const currentSubjectData = previousCache[subject.id];
+                const currentSubjectData = previousCache[subject.id] || {
+                    summaries: [],
+                    quizzes: [],
+                    quizAttempts: [],
+                    quizQuestions: [],
+                    masteryScore: 0,
+                    lastStudiedAt: null
+                };
 
                 return {
                     ...previousCache,
@@ -148,13 +189,14 @@ function Subjects() {
                         ...currentSubjectData,
                         summaries: [data.summary, ...currentSubjectData.summaries],
                         quizzes: [data.quiz, ...currentSubjectData.quizzes],
-                        quizQuestions: [...currentSubjectData.quizQuestions, ...data.quiz_questions]
+                        quizQuestions: [...currentSubjectData.quizQuestions, ...(data.quiz_questions || [])]
                     }
                 };
             });
 
         } catch (error) {
             console.error('Failed to summarize document:', error);
+            alert(error.message || 'Failed to summarize document. Please try again.');
         } finally {
             setIsUploading(false);
             if (event.target) {
@@ -277,9 +319,11 @@ function Subjects() {
                     }
 
                     let initialMasteryScore = 0;
+                    let masteryLastUpdated = null;
                     for (let j = 0; j < allMasteries.length; j = j + 1) {
                         if (allMasteries[j].subject_id === currentSubject.id) {
                             initialMasteryScore = Math.round(allMasteries[j].mastery_score);
+                            masteryLastUpdated = allMasteries[j].last_updated || null;
                             break;
                         }
                     }
@@ -289,7 +333,8 @@ function Subjects() {
                         quizzes: currentSubjectQuizzes,
                         quizAttempts: currentSubjectAttempts,
                         quizQuestions: currentSubjectQuestions,
-                        masteryScore: initialMasteryScore
+                        masteryScore: initialMasteryScore,
+                        lastStudiedAt: currentSubject.last_studied_at || masteryLastUpdated
                     };
                 }
 
@@ -367,7 +412,8 @@ function Subjects() {
                     [subject.id]: {
                         ...currentSubjectData,
                         quizAttempts: [newAttempt, ...currentSubjectData.quizAttempts],
-                        masteryScore: updatedScore
+                        masteryScore: updatedScore,
+                        lastStudiedAt: newAttempt && newAttempt.completed_at ? newAttempt.completed_at : new Date().toISOString()
                     }
                 };
             });
@@ -576,7 +622,7 @@ function Subjects() {
                         <h2 className='bannerSubjectName'>{subject ? subject.name : 'No Subjects Yet'}</h2>
                         <p className='bannerSubtitle'>
                             {subject 
-                                ? `${summaries.length} summaries · ${quizzes.length} quizzes · Last studied 2 days ago`
+                                ? `${summaries.length} summaries · ${quizzes.length} quizzes · ${formatLastStudied(currentLastStudied)}`
                                 : 'Add a subject to get started'}
                         </p>
                     </div>
@@ -651,7 +697,7 @@ function Subjects() {
                             type='file'
                             ref={fileInputReference}
                             onChange={handleFileUpload}
-                            accept='application/pdf'
+                            accept='.pdf,application/pdf'
                             style={{ display: 'none' }}
                         />
                     </div>

@@ -2,12 +2,15 @@ import os
 import io
 import math
 import random
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import httpx
 from fastapi import FastAPI, Depends, Header, HTTPException, status, UploadFile, File, Form, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr
 from supabase import create_client, Client
+from supabase.lib.client_options import SyncClientOptions
 from typing import List, Dict, Optional
 from dotenv import load_dotenv
 from PyPDF2 import PdfReader
@@ -24,8 +27,34 @@ load_dotenv()
 
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_ANON_KEY")
-supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+db_http_client = httpx.Client(http2=False, timeout=20.0)
+supabase: Client = create_client(
+    SUPABASE_URL,
+    SUPABASE_KEY,
+    options=SyncClientOptions(
+        auto_refresh_token=False,
+        persist_session=False,
+        httpx_client=db_http_client,
+    ),
+)
 APP_TIMEZONE = timezone(timedelta(hours=8))
+
+@contextmanager
+def get_auth_client():
+    auth_http_client = httpx.Client(http2=False, timeout=20.0)
+    auth_client = create_client(
+        SUPABASE_URL,
+        SUPABASE_KEY,
+        options=SyncClientOptions(
+            auto_refresh_token=False,
+            persist_session=False,
+            httpx_client=auth_http_client,
+        ),
+    )
+    try:
+        yield auth_client
+    finally:
+        auth_http_client.close()
 
 app = FastAPI(
     title="AI Study Companion API",
@@ -60,8 +89,9 @@ def get_current_user(authorization: str = Header(None)):
     
     token = authorization.split(" ")[1]
     try:
-        user_response = supabase.auth.get_user(token)
-        return user_response.user 
+        with get_auth_client() as auth_client:
+            user_response = auth_client.auth.get_user(token)
+            return user_response.user
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid session")
 
@@ -90,10 +120,11 @@ class ResetPassword(BaseModel):
 def login(payload: LoginRegister):
     """Logs in a user via Supabase Auth (used by login.jsx)."""
     try:
-        response = supabase.auth.sign_in_with_password({
-            "email": payload.email,
-            "password": payload.password
-        })
+        with get_auth_client() as auth_client:
+            response = auth_client.auth.sign_in_with_password({
+                "email": payload.email,
+                "password": payload.password
+            })
         return {
             "message": "Login successful",
             "user": response.user,
@@ -109,10 +140,11 @@ def login(payload: LoginRegister):
 def register(payload: LoginRegister):
     """Registers a new user via Supabase Auth (used by register.jsx)."""
     try:
-        response = supabase.auth.sign_up({
-            "email": payload.email,
-            "password": payload.password
-        })
+        with get_auth_client() as auth_client:
+            response = auth_client.auth.sign_up({
+                "email": payload.email,
+                "password": payload.password
+            })
         return {
             "message": "Registration successful",
             "user": response.user,
@@ -128,10 +160,11 @@ def register(payload: LoginRegister):
 def forgotPassword(payload: ForgotPassword):
     """Sends a password reset email (used by forgotPassword.jsx)."""
     try:
-        supabase.auth.reset_password_for_email(
-            payload.email,
-            {"redirect_to": "http://localhost:5173/resetPassword"}
-        )
+        with get_auth_client() as auth_client:
+            auth_client.auth.reset_password_for_email(
+                payload.email,
+                {"redirect_to": "http://localhost:5173/resetPassword"}
+            )
         return {
             "message": "Password reset link sent successfully. Please check your email."
         }
@@ -145,10 +178,11 @@ def forgotPassword(payload: ForgotPassword):
 def resetPassword(payload: ResetPassword):
     """Updates the user password from the reset link (used by resetPassword.jsx)."""
     try:
-        supabase.auth.set_session(payload.access_token, "")
-        supabase.auth.update_user({
-            "password": payload.password
-        })
+        with get_auth_client() as auth_client:
+            auth_client.auth.set_session(payload.access_token, "")
+            auth_client.auth.update_user({
+                "password": payload.password
+            })
         return {
             "message": "Password reset successfully. Please log in with your new password."
         }
@@ -486,10 +520,24 @@ def delete_semester(semester_id: str, current_user = Depends(get_current_user)):
 #    Used in: frontend/src/pages/main/subjects.jsx
 # ==============================================================================
 
+def record_latest_timestamp(target_map: dict, key: str, raw_timestamp):
+    if not key or not raw_timestamp:
+        return
+    try:
+        parsed_dt = parse_iso_datetime(str(raw_timestamp))
+        if parsed_dt.tzinfo is None:
+            parsed_dt = parsed_dt.replace(tzinfo=APP_TIMEZONE)
+        existing_dt = target_map.get(key)
+        if existing_dt is None or parsed_dt > existing_dt:
+            target_map[key] = parsed_dt
+    except Exception:
+        pass
+
 @app.get("/api/load_subjects", tags=["Subjects"])
 def load_subjects(semester_id: str):
     try:
         subject_response = supabase.table("subjects").select("*").eq("semester_id", semester_id).execute()
+        subject_rows = subject_response.data or []
 
         subjectData = []
         summaryData = []
@@ -497,77 +545,149 @@ def load_subjects(semester_id: str):
         quizQuestionData = []
         quizAttemptData = []
         subjectMasteryData = []
+        last_studied_map = {}
 
-        if subject_response.data:
-            for subject in subject_response.data:
+        if subject_rows:
+            subject_ids = [s["id"] for s in subject_rows]
+
+            summary_rows = (
+                supabase.table("summaries")
+                .select("*")
+                .in_("subject_id", subject_ids)
+                .order("created_at", desc=True)
+                .execute()
+            ).data or []
+
+            mastery_rows = (
+                supabase.table("subject_mastery")
+                .select("*")
+                .in_("subject_id", subject_ids)
+                .execute()
+            ).data or []
+
+            completed_block_rows = (
+                supabase.table("schedule_blocks")
+                .select("subject_id, completed_at")
+                .eq("semester_id", semester_id)
+                .eq("is_completed", True)
+                .execute()
+            ).data or []
+
+            summary_to_subject = {}
+            summary_ids = []
+            for summary in summary_rows:
+                summary_ids.append(summary["id"])
+                summary_to_subject[summary["id"]] = summary["subject_id"]
+                summaryData.append({
+                    "id": summary["id"],
+                    "subject_id": summary["subject_id"],
+                    "title": summary["title"],
+                    "overview": summary.get("overview", ""),
+                    "key_concepts": summary.get("key_concepts", []),
+                    "glossary": summary.get("glossary", []),
+                    "extracted_text": summary.get("extracted_text", ""),
+                    "created_at": summary["created_at"]
+                })
+
+            quiz_rows = []
+            if summary_ids:
+                quiz_rows = (
+                    supabase.table("quizzes")
+                    .select("*")
+                    .in_("summary_id", summary_ids)
+                    .order("created_at", desc=True)
+                    .execute()
+                ).data or []
+
+            quiz_to_subject = {}
+            quiz_ids = []
+            for quiz in quiz_rows:
+                parent_subject_id = summary_to_subject.get(quiz["summary_id"])
+                quiz_ids.append(quiz["id"])
+                quiz_to_subject[quiz["id"]] = parent_subject_id
+                quizData.append({
+                    "id": quiz["id"],
+                    "subject_id": parent_subject_id,
+                    "summary_id": quiz["summary_id"],
+                    "title": quiz["title"],
+                    "created_at": quiz["created_at"]
+                })
+
+            if quiz_ids:
+                question_rows = (
+                    supabase.table("quiz_questions")
+                    .select("*")
+                    .in_("quiz_id", quiz_ids)
+                    .order("question_number")
+                    .execute()
+                ).data or []
+
+                attempt_rows = (
+                    supabase.table("quiz_attempts")
+                    .select("*")
+                    .in_("quiz_id", quiz_ids)
+                    .order("completed_at", desc=True)
+                    .execute()
+                ).data or []
+
+                for question in question_rows:
+                    quizQuestionData.append({
+                        "id": question["id"],
+                        "quiz_id": question["quiz_id"],
+                        "question_number": question.get("question_number", 1),
+                        "prompt": question.get("prompt", ""),
+                        "options": question.get("options", []),
+                        "correct_answer": question.get("correct_answer", ""),
+                        "explanation": question.get("explanation", "")
+                    })
+
+                for attempt in attempt_rows:
+                    record_latest_timestamp(
+                        last_studied_map,
+                        quiz_to_subject.get(attempt["quiz_id"]),
+                        attempt.get("completed_at")
+                    )
+                    quizAttemptData.append({
+                        "id": attempt["id"],
+                        "quiz_id": attempt["quiz_id"],
+                        "score": attempt.get("score", 0),
+                        "total_questions": attempt.get("total_questions", 0),
+                        "correct_answers": attempt.get("correct_answers", 0),
+                        "completed_at": attempt.get("completed_at", "")
+                    })
+
+            for mastery in mastery_rows:
+                record_latest_timestamp(
+                    last_studied_map,
+                    mastery["subject_id"],
+                    mastery.get("last_updated")
+                )
+                subjectMasteryData.append({
+                    "id": mastery["id"],
+                    "subject_id": mastery["subject_id"],
+                    "mastery_score": mastery["mastery_score"],
+                    "last_updated": mastery.get("last_updated", "")
+                })
+
+            for block in completed_block_rows:
+                record_latest_timestamp(
+                    last_studied_map,
+                    block.get("subject_id"),
+                    block.get("completed_at")
+                )
+
+            for subject in subject_rows:
+                sid = subject["id"]
+                latest_dt = last_studied_map.get(sid)
                 subjectData.append({
-                    "id": subject["id"],
+                    "id": sid,
                     "semester_id": subject["semester_id"],
                     "name": subject["name"],
                     "is_active_in_schedule": subject["is_active_in_schedule"],
                     "color": subject.get("color") or "#3B82F6",
-                    "created_at": subject["created_at"]
+                    "created_at": subject["created_at"],
+                    "last_studied_at": latest_dt.isoformat() if latest_dt else None
                 })
-
-                getSummaries = supabase.table("summaries").select("*").eq("subject_id", subject["id"]).order("created_at", desc=True).execute()
-                if getSummaries.data:
-                    for summary in getSummaries.data:
-                        summaryData.append({
-                            "id": summary["id"],
-                            "subject_id": summary["subject_id"],
-                            "title": summary["title"],
-                            "overview": summary.get("overview", ""),
-                            "key_concepts": summary.get("key_concepts", []),
-                            "glossary": summary.get("glossary", []),
-                            "extracted_text": summary.get("extracted_text", ""),
-                            "created_at": summary["created_at"]
-                        })
-
-                        getQuizzes = supabase.table("quizzes").select("*").eq("summary_id", summary["id"]).order("created_at", desc=True).execute()
-                        if getQuizzes.data:
-                            for quiz in getQuizzes.data:
-                                quizData.append({
-                                    "id": quiz["id"],
-                                    "subject_id": subject["id"],
-                                    "summary_id": quiz["summary_id"],
-                                    "title": quiz["title"],
-                                    "created_at": quiz["created_at"]
-                                })
-
-                                getQuestions = supabase.table("quiz_questions").select("*").eq("quiz_id", quiz["id"]).order("question_number").execute()
-                                if getQuestions.data:
-                                    for question in getQuestions.data:
-                                        quizQuestionData.append({
-                                            "id": question["id"],
-                                            "quiz_id": question["quiz_id"],
-                                            "question_number": question.get("question_number", 1),
-                                            "prompt": question.get("prompt", ""),
-                                            "options": question.get("options", []),
-                                            "correct_answer": question.get("correct_answer", ""),
-                                            "explanation": question.get("explanation", "")
-                                        })
-
-                                getAttempts = supabase.table("quiz_attempts").select("*").eq("quiz_id", quiz["id"]).execute()
-                                if getAttempts.data:
-                                    for attempt in getAttempts.data:
-                                        quizAttemptData.append({
-                                            "id": attempt["id"],
-                                            "quiz_id": attempt["quiz_id"],
-                                            "score": attempt.get("score", 0),
-                                            "total_questions": attempt.get("total_questions", 0),
-                                            "correct_answers": attempt.get("correct_answers", 0),
-                                            "completed_at": attempt.get("completed_at", "")
-                                        })
-
-                getMastery = supabase.table("subject_mastery").select("*").eq("subject_id", subject["id"]).execute()
-                if getMastery.data:
-                    for mastery in getMastery.data:
-                        subjectMasteryData.append({
-                            "id": mastery["id"],
-                            "subject_id": mastery["subject_id"],
-                            "mastery_score": mastery["mastery_score"],
-                            "last_updated": mastery.get("last_updated", "")
-                        })
 
         return {
             "subjects": subjectData,
@@ -673,30 +793,31 @@ class DocumentAIOutput(BaseModel):
     questions: List[QuizQuestionOutput]
 
 @app.post("/api/documents/summarize", tags=["Summaries"])
-async def summarize_document(
+def summarize_document(
     file: UploadFile = File(...),
     subject_id: str = Form(...),
     current_user = Depends(get_current_user)
 ):
-    if not file.filename.lower().endswith(".pdf"):
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported")
 
-    pdf_bytes = await file.read()
-    reader = PdfReader(io.BytesIO(pdf_bytes))
-    extracted_text = ""
-    for page in reader.pages:
-        page_text = page.extract_text()
-        if page_text:
-            extracted_text += page_text + "\n"
+    try:
+        pdf_bytes = file.file.read()
+        reader = PdfReader(io.BytesIO(pdf_bytes))
+        extracted_text = ""
+        for page in reader.pages:
+            page_text = page.extract_text()
+            if page_text:
+                extracted_text += page_text + "\n"
 
-    if not extracted_text.strip():
-        raise HTTPException(status_code=400, detail="Could not extract text from the PDF. The document might be empty or scanned images.")
+        if not extracted_text.strip():
+            raise HTTPException(status_code=400, detail="Could not extract text from the PDF. The document might be empty or scanned images.")
 
-    gemini_api_key = os.getenv("GEMINI_API_KEY")
-    if not gemini_api_key:
-        raise HTTPException(status_code=500, detail="GEMINI_API_KEY is not configured in backend/.env")
+        gemini_api_key = os.getenv("GEMINI_API_KEY")
+        if not gemini_api_key:
+            raise HTTPException(status_code=500, detail="GEMINI_API_KEY is not configured in backend/.env")
 
-    prompt_content = f"""Analyze this study material and produce a comprehensive study summary with a concise title (maximum 6-8 words) and a 5-question minimum mastery quiz. If more questions are required to thoroughly cover all the material, generate more than 5 questions.
+        prompt_content = f"""Analyze this study material and produce a comprehensive study summary with a concise title (maximum 6-8 words) and a 5-question minimum mastery quiz. If more questions are required to thoroughly cover all the material, generate more than 5 questions.
 
 Summary Requirements:
 - Title: Concise and descriptive (maximum 6-8 words).
@@ -711,66 +832,70 @@ Quiz Requirements:
 Study Material:
 {extracted_text}"""
 
-    client = genai.Client(api_key=gemini_api_key)
-    response = client.models.generate_content(
-        model="gemini-3.5-flash",
-        contents=prompt_content,
-        config={
-            "response_mime_type": "application/json",
-            "response_schema": DocumentAIOutput,
-        },
-    )
+        client = genai.Client(api_key=gemini_api_key)
+        response = client.models.generate_content(
+            model="gemini-3.5-flash",
+            contents=prompt_content,
+            config={
+                "response_mime_type": "application/json",
+                "response_schema": DocumentAIOutput,
+            },
+        )
 
-    ai_data = DocumentAIOutput.model_validate_json(response.text)
+        ai_data = DocumentAIOutput.model_validate_json(response.text)
 
-    glossary_items = []
-    for item in ai_data.glossary:
-        glossary_items.append({
-            "term": item.term,
-            "definition": item.definition
-        })
+        glossary_items = []
+        for item in ai_data.glossary:
+            glossary_items.append({
+                "term": item.term,
+                "definition": item.definition
+            })
 
-    summary_payload = {
-        "subject_id": subject_id,
-        "title": ai_data.title,
-        "overview": ai_data.overview,
-        "key_concepts": ai_data.key_concepts,
-        "glossary": glossary_items,
-        "extracted_text": extracted_text
-    }
-    summary_response = supabase.table("summaries").insert(summary_payload).execute()
-    if not summary_response.data:
-        raise HTTPException(status_code=500, detail="Failed to insert summary into database")
-    new_summary = summary_response.data[0]
+        summary_payload = {
+            "subject_id": subject_id,
+            "title": ai_data.title,
+            "overview": ai_data.overview,
+            "key_concepts": ai_data.key_concepts,
+            "glossary": glossary_items,
+            "extracted_text": extracted_text
+        }
+        summary_response = supabase.table("summaries").insert(summary_payload).execute()
+        if not summary_response.data:
+            raise HTTPException(status_code=500, detail="Failed to insert summary into database")
+        new_summary = summary_response.data[0]
 
-    quiz_payload = {
-        "summary_id": new_summary["id"],
-        "title": ai_data.quiz_title
-    }
-    quiz_response = supabase.table("quizzes").insert(quiz_payload).execute()
-    if not quiz_response.data:
-        raise HTTPException(status_code=500, detail="Failed to insert quiz into database")
-    new_quiz = quiz_response.data[0]
+        quiz_payload = {
+            "summary_id": new_summary["id"],
+            "title": ai_data.quiz_title
+        }
+        quiz_response = supabase.table("quizzes").insert(quiz_payload).execute()
+        if not quiz_response.data:
+            raise HTTPException(status_code=500, detail="Failed to insert quiz into database")
+        new_quiz = quiz_response.data[0]
 
-    questions_payload = []
-    for index, question_item in enumerate(ai_data.questions, start=1):
-        questions_payload.append({
-            "quiz_id": new_quiz["id"],
-            "question_number": index,
-            "prompt": question_item.prompt,
-            "options": question_item.options,
-            "correct_answer": question_item.correct_answer,
-            "explanation": question_item.explanation
-        })
+        questions_payload = []
+        for index, question_item in enumerate(ai_data.questions, start=1):
+            questions_payload.append({
+                "quiz_id": new_quiz["id"],
+                "question_number": index,
+                "prompt": question_item.prompt,
+                "options": question_item.options,
+                "correct_answer": question_item.correct_answer,
+                "explanation": question_item.explanation
+            })
 
-    questions_response = supabase.table("quiz_questions").insert(questions_payload).execute()
-    new_questions = questions_response.data or []
+        questions_response = supabase.table("quiz_questions").insert(questions_payload).execute()
+        new_questions = questions_response.data or []
 
-    return {
-        "summary": new_summary,
-        "quiz": new_quiz,
-        "quiz_questions": new_questions
-    }
+        return {
+            "summary": new_summary,
+            "quiz": new_quiz,
+            "quiz_questions": new_questions
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 class QuizAIOutput(BaseModel):

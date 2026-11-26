@@ -4,6 +4,7 @@
     justify-content: space-between;
     background-color: #F2F1EC;
     width: 14%;
+    min-width: 185px;
     border-radius: 4px;
     height: 100vh;
     box-sizing: border-box; 

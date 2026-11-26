@@ -1,8 +1,14 @@
 import '../styles/components/quizInfoPopup.css'
-import { PencilLine, CircleX, File, Trash } from 'lucide-react';
+import { CircleX, File, Trash } from 'lucide-react';
 import { formatDate } from '../utils/formatDate';
 
 function QuizInfoPopup({title, subject, attempts = [], questionsCount, date, summary, onClose, startQuiz}) {
+
+    const sortedAttempts = [...attempts].sort((firstAttempt, secondAttempt) => {
+        const firstTime = firstAttempt && firstAttempt.completed_at ? new Date(firstAttempt.completed_at).getTime() : 0;
+        const secondTime = secondAttempt && secondAttempt.completed_at ? new Date(secondAttempt.completed_at).getTime() : 0;
+        return secondTime - firstTime;
+    });
 
     return(
         <div>
@@ -14,9 +20,6 @@ function QuizInfoPopup({title, subject, attempts = [], questionsCount, date, sum
                         <div className='headerRow'>
                             <div className='titleIcon'>
                                 <p className='quizInfoTitle' title={title}>{title}</p>
-                                <button className='headerButtonPen'>
-                                    <PencilLine size={20}/>
-                                </button>
                             </div>
                             <button className='headerButtonClose' onClick={() => onClose()}>
                                 <CircleX size={30}/>
@@ -30,7 +33,7 @@ function QuizInfoPopup({title, subject, attempts = [], questionsCount, date, sum
                         <div className='noQuestionsCreatedContainer'>
                             <div className='noQuestionsCreated'>
                                 <p className='tileTitle'>Questions</p>
-                                <p className='tileValue'>{questionsCount > 0 ? questionsCount : (attempts[0]?.total_questions ?? '-')}</p>
+                                <p className='tileValue'>{questionsCount > 0 ? questionsCount : (sortedAttempts[0]?.total_questions ?? '-')}</p>
                             </div>
                             <div className='noQuestionsCreated'>
                                 <p className='tileTitle'>Created</p>
@@ -49,14 +52,14 @@ function QuizInfoPopup({title, subject, attempts = [], questionsCount, date, sum
                         <div>
                             <div className='attemptRow'>
                                 <p className='attemptTitle'>Attempt History</p>
-                                <p className='attemptCount'>{attempts.length} attempts</p>
+                                <p className='attemptCount'>{sortedAttempts.length} {sortedAttempts.length === 1 ? 'attempt' : 'attempts'}</p>
                             </div>
                             <div className='attemptHistoryList'>
-                                {attempts.map((a, index) => (
+                                {sortedAttempts.map((a, index) => (
                                     <div key={a.id}>
                                         <div className='attemptCard'>
                                             <div>
-                                                <p className='attemptCardTitle'>Attempt {index+1}</p>
+                                                <p className='attemptCardTitle'>Attempt {sortedAttempts.length - index}</p>
                                                 <p className='attemptCardDate'>{formatDate(a.completed_at)}</p>
                                             </div>
                                             <p className='attemptCardScore'>{a.total_questions > 0 ? `${Math.round((a.correct_answers / a.total_questions) * 100)}%` : '0%'}</p>

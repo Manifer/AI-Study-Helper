@@ -18,6 +18,7 @@ function Timetable() {
     const [subjects, setSubjects] = useState([]);
     const [classSessions, setClassSessions] = useState([]);
     const [scheduleBlocks, setScheduleBlocks] = useState([]);
+    const [semesterDates, setSemesterDates] = useState({ startDate: null, endDate: null });
     const [weekOffset, setWeekOffset] = useState(0);
     const [selectedBlock, setSelectedBlock] = useState(null);
     const [taskToDelete, setTaskToDelete] = useState(null);
@@ -41,6 +42,8 @@ function Timetable() {
     const loadTimetableData = async (semesterId, showPageSpinner = true) => {
         if (!semesterId) {
             setActiveSemesterId('');
+            setSemesterDates({ startDate: null, endDate: null });
+            setWeekOffset(0);
             if (showPageSpinner) {
                 setLoading(false);
             }
@@ -93,6 +96,14 @@ function Timetable() {
                 }
                 setSubtasks(extractedSubtasks);
                 setSubjects(fetchedSubjects);
+                if (data && data.semester) {
+                    setSemesterDates({
+                        startDate: data.semester.start_date || null,
+                        endDate: data.semester.end_date || null
+                    });
+                } else {
+                    setSemesterDates({ startDate: null, endDate: null });
+                }
             }
         } catch (err) {
             console.error(err);
@@ -155,9 +166,11 @@ function Timetable() {
         const handleSemesterChange = () => {
             const currentSemesterId = localStorage.getItem('activeSemesterId');
             setActiveSemesterId(currentSemesterId || '');
+            setWeekOffset(0);
             if (currentSemesterId) {
                 loadTimetableData(currentSemesterId);
             } else {
+                setSemesterDates({ startDate: null, endDate: null });
                 setLoading(false);
             }
         };
@@ -473,12 +486,66 @@ function Timetable() {
         }
     };
 
+    const getMondayOfDate = (dateObj) => {
+        const d = new Date(dateObj);
+        const day = d.getDay();
+        const diff = day === 0 ? -6 : 1 - day;
+        d.setDate(d.getDate() + diff);
+        d.setHours(0, 0, 0, 0);
+        return d;
+    };
+
+    const parseLocalIsoDate = (isoStr) => {
+        if (!isoStr || typeof isoStr !== 'string') return null;
+        const parts = isoStr.substring(0, 10).split('-').map(Number);
+        if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return null;
+        const d = new Date(parts[0], parts[1] - 1, parts[2]);
+        d.setHours(0, 0, 0, 0);
+        return d;
+    };
+
+    const currentWeekMonday = getMondayOfDate(new Date());
+    const msPerWeek = 7 * 24 * 60 * 60 * 1000;
+    let minWeekOffset = null;
+    let maxWeekOffset = null;
+
+    if (semesterDates.startDate) {
+        const startDt = parseLocalIsoDate(semesterDates.startDate);
+        if (startDt) {
+            const startMonday = getMondayOfDate(startDt);
+            minWeekOffset = Math.round((startMonday.getTime() - currentWeekMonday.getTime()) / msPerWeek);
+        }
+    }
+
+    if (semesterDates.endDate) {
+        const endDt = parseLocalIsoDate(semesterDates.endDate);
+        if (endDt) {
+            const endMonday = getMondayOfDate(endDt);
+            maxWeekOffset = Math.round((endMonday.getTime() - currentWeekMonday.getTime()) / msPerWeek);
+        }
+    }
+
+    let effectiveWeekOffset = weekOffset;
+    if (minWeekOffset !== null && effectiveWeekOffset < minWeekOffset) {
+        effectiveWeekOffset = minWeekOffset;
+    }
+    if (maxWeekOffset !== null && effectiveWeekOffset > maxWeekOffset) {
+        effectiveWeekOffset = maxWeekOffset;
+    }
+
+    useEffect(() => {
+        if (effectiveWeekOffset !== weekOffset) {
+            setWeekOffset(effectiveWeekOffset);
+        }
+    }, [effectiveWeekOffset, weekOffset]);
+
+    const canGoPrevWeek = minWeekOffset === null || effectiveWeekOffset > minWeekOffset;
+    const canGoNextWeek = maxWeekOffset === null || effectiveWeekOffset < maxWeekOffset;
+
     const getWeekDates = (offset) => {
         const now = new Date();
-        const currentDayOfWeek = now.getDay();
-        const distanceToMonday = currentDayOfWeek === 0 ? -6 : 1 - currentDayOfWeek;
-        const monday = new Date(now);
-        monday.setDate(now.getDate() + distanceToMonday + offset * 7);
+        const monday = new Date(currentWeekMonday);
+        monday.setDate(currentWeekMonday.getDate() + offset * 7);
         monday.setHours(0, 0, 0, 0);
 
         const days = [];
@@ -503,7 +570,7 @@ function Timetable() {
         return days;
     };
 
-    const weekDays = getWeekDates(weekOffset);
+    const weekDays = getWeekDates(effectiveWeekOffset);
     const startDay = weekDays[0];
     const endDay = weekDays[6];
     let weekLabel = `${startDay.dayNum} – ${endDay.dayNum} ${startDay.month} ${startDay.year}`;
@@ -583,7 +650,11 @@ function Timetable() {
                                 className="weekSwitchButton"
                                 type="button"
                                 aria-label="Previous week"
-                                onClick={() => setWeekOffset((prev) => prev - 1)}
+                                disabled={!canGoPrevWeek}
+                                onClick={() => setWeekOffset((prev) => {
+                                    const next = prev - 1;
+                                    return minWeekOffset !== null && next < minWeekOffset ? minWeekOffset : next;
+                                })}
                             >
                                 <ChevronLeft size={18} />
                             </button>
@@ -592,22 +663,15 @@ function Timetable() {
                                 className="weekSwitchButton"
                                 type="button"
                                 aria-label="Next week"
-                                onClick={() => setWeekOffset((prev) => prev + 1)}
+                                disabled={!canGoNextWeek}
+                                onClick={() => setWeekOffset((prev) => {
+                                    const next = prev + 1;
+                                    return maxWeekOffset !== null && next > maxWeekOffset ? maxWeekOffset : next;
+                                })}
                             >
                                 <ChevronRight size={18} />
                             </button>
                         </div>
-
-                        {activeSubjects && activeSubjects.length > 0 && (
-                            <div className="timetableSubjectLegend">
-                                {activeSubjects.map((s) => (
-                                    <div key={s.id} className="timetableLegendChip">
-                                        <span className="timetableLegendDot" style={{ backgroundColor: s.color || '#3B82F6' }} />
-                                        <span className="timetableLegendText">{s.name}</span>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
                     </div>
 
                     <div className="timetableBox">
@@ -897,6 +961,17 @@ function Timetable() {
                             </div>
                         </div>
                     </div>
+
+                    {activeSubjects && activeSubjects.length > 0 && (
+                        <div className="timetableSubjectLegend">
+                            {activeSubjects.map((s) => (
+                                <div key={s.id} className="timetableLegendChip">
+                                    <span className="timetableLegendDot" style={{ backgroundColor: s.color || '#3B82F6' }} />
+                                    <span className="timetableLegendText">{s.name}</span>
+                                </div>
+                            ))}
+                        </div>
+                    )}
                 </div>
 
                 <div className="timetableRightSection">

@@ -1453,11 +1453,18 @@ def load_timetable(semester_id: str):
                     "completed_at": block.get("completed_at")
                 })
 
+        sem_query = supabase.table("semesters").select("start_date, end_date").eq("id", semester_id).execute()
+        sem_record = sem_query.data[0] if (sem_query.data and len(sem_query.data) > 0) else {}
+
         return {
             "tasks": taskData,
             "subjects": subjectData,
             "class_sessions": classData,
-            "schedule_blocks": scheduleBlockData
+            "schedule_blocks": scheduleBlockData,
+            "semester": {
+                "start_date": sem_record.get("start_date"),
+                "end_date": sem_record.get("end_date")
+            }
         }
 
     except Exception as e:

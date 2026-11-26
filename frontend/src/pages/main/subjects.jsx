@@ -777,13 +777,6 @@ function Subjects() {
                             <Upload size={24} />
                             <span>{isUploading ? 'Summarizing...' : 'Upload Document'}</span>
                         </button>
-                        <input
-                            type='file'
-                            ref={fileInputReference}
-                            onChange={handleFileUpload}
-                            accept='.pdf,application/pdf'
-                            style={{ display: 'none' }}
-                        />
                     </div>
                    ):(
                     <div className='cardGrid'>
@@ -831,9 +824,40 @@ function Subjects() {
                                 </button>
                             )
                         })}
+                        {quizzes.filter(Boolean).length === 0 && (
+                            summaries.filter(Boolean).length === 0 ? (
+                                <button
+                                    className='uploadDocument'
+                                    onClick={() => {
+                                        if (fileInputReference.current) {
+                                            fileInputReference.current.click();
+                                        }
+                                    }}
+                                    disabled={isUploading}
+                                >
+                                    <Upload size={24} />
+                                    <span>{isUploading ? 'Summarizing...' : 'Upload Document'}</span>
+                                </button>
+                            ) : (
+                                <button
+                                    className='uploadDocument'
+                                    onClick={() => setActiveTab("summaries")}
+                                >
+                                    <CircleHelp size={24} />
+                                    <span>Generate Quiz</span>
+                                </button>
+                            )
+                        )}
                     </div>
                    ) 
                 }
+                <input
+                    type='file'
+                    ref={fileInputReference}
+                    onChange={handleFileUpload}
+                    accept='.pdf,application/pdf'
+                    style={{ display: 'none' }}
+                />
             </div>
                 </>
             )}

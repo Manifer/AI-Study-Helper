@@ -287,7 +287,7 @@ function Dashboard() {
                     <div className="dashboardKpiValueRow">
                         <span className="dashboardKpiNumber">{kpiData.currentStreak}</span>
                         <span className="dashboardKpiUnit">
-                            days <span className="dashboardKpiFlame"><Flame size={16} fill="#D97706" color="#D97706" /></span>
+                            {kpiData.currentStreak === 1 ? 'day' : 'days'} <span className="dashboardKpiFlame"><Flame size={16} fill="#D97706" color="#D97706" /></span>
                         </span>
                     </div>
                 </div>

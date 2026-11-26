@@ -15,6 +15,7 @@ from typing import List, Dict, Optional
 from dotenv import load_dotenv
 from PyPDF2 import PdfReader
 from google import genai
+from google.genai import types
 
 # ==============================================================================
 # 1. SETUP & CONFIGURATION
@@ -55,6 +56,58 @@ def get_auth_client():
         yield auth_client
     finally:
         auth_http_client.close()
+
+SUMMARY_QUIZ_MODELS = [
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+]
+
+TIMETABLE_MODELS = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
+]
+
+def get_genai_client(api_key: str):
+    return genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(
+            timeout=45000,
+            retry_options=types.HttpRetryOptions(attempts=1),
+        ),
+    )
+
+def generate_structured_with_fallback(client, contents: str, response_schema, model_candidates: list):
+    last_error = None
+    for model_name in model_candidates:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=contents,
+                config={
+                    "response_mime_type": "application/json",
+                    "response_schema": response_schema,
+                },
+            )
+            return response_schema.model_validate_json(response.text)
+        except Exception as err:
+            last_error = err
+            continue
+    raise last_error
+
+def raise_ai_http_error(err: Exception):
+    err_str = str(err)
+    if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str or "quota" in err_str.lower():
+        raise HTTPException(
+            status_code=429,
+            detail="AI service is temporarily busy or daily quota is reached across all fallback models. Please try again in a little while."
+        )
+    raise HTTPException(status_code=500, detail=f"AI generation failed: {err_str}")
 
 app = FastAPI(
     title="AI Study Companion API",
@@ -832,17 +885,16 @@ Quiz Requirements:
 Study Material:
 {extracted_text}"""
 
-        client = genai.Client(api_key=gemini_api_key)
-        response = client.models.generate_content(
-            model="gemini-3.5-flash",
-            contents=prompt_content,
-            config={
-                "response_mime_type": "application/json",
-                "response_schema": DocumentAIOutput,
-            },
-        )
-
-        ai_data = DocumentAIOutput.model_validate_json(response.text)
+        try:
+            client = get_genai_client(gemini_api_key)
+            ai_data = generate_structured_with_fallback(
+                client,
+                prompt_content,
+                DocumentAIOutput,
+                SUMMARY_QUIZ_MODELS,
+            )
+        except Exception as ai_err:
+            raise_ai_http_error(ai_err)
 
         glossary_items = []
         for item in ai_data.glossary:
@@ -953,18 +1005,15 @@ Study Material:
 {text_content}"""
 
     try:
-        client = genai.Client(api_key=gemini_api_key)
-        response = client.models.generate_content(
-            model="gemini-3.5-flash",
-            contents=prompt_content,
-            config={
-                "response_mime_type": "application/json",
-                "response_schema": QuizAIOutput,
-            },
+        client = get_genai_client(gemini_api_key)
+        ai_data = generate_structured_with_fallback(
+            client,
+            prompt_content,
+            QuizAIOutput,
+            SUMMARY_QUIZ_MODELS,
         )
-        ai_data = QuizAIOutput.model_validate_json(response.text)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"AI generation failed: {str(e)}")
+        raise_ai_http_error(e)
 
     quiz_payload = {
         "summary_id": body.summary_id,
@@ -1357,6 +1406,16 @@ def load_timetable(semester_id: str):
             if last_studied_date != today_str and last_updated_date != today_str:
                 needs_daily_check = True
 
+        past_uncompleted = (
+            supabase.table("schedule_blocks")
+            .select("id", count="exact", head=True)
+            .eq("semester_id", semester_id)
+            .eq("is_completed", False)
+            .lt("start_time", today_start_iso)
+            .execute()
+        )
+        has_past_uncompleted = (past_uncompleted.count or 0) > 0
+
         if needs_daily_check:
             try:
                 check_and_reset_streak(semester_id)
@@ -1373,7 +1432,7 @@ def load_timetable(semester_id: str):
                     .execute()
                 )
                 blocks_count = future_blocks.count if future_blocks.count is not None else 0
-                if blocks_count == 0:
+                if blocks_count == 0 or has_past_uncompleted:
                     generate_schedule_blocks(semester_id)
             except Exception as e:
                 print("Check future blocks error:", e)
@@ -1588,6 +1647,7 @@ def generate_schedule_blocks(semester_id: str):
                     })
 
         if len(tasks_for_prompt) == 0 and len(summaries_data) == 0 and len(quizzes_for_prompt) == 0:
+            supabase.table("schedule_blocks").delete().eq("semester_id", semester_id).eq("is_completed", False).execute()
             return []
 
         calendar_days = []
@@ -1650,6 +1710,7 @@ CRITICAL RULES TO STRICTLY ENFORCE:
 - MANDATORY FOR ALL UNCOMPLETED TASKS:
   * If a task has subtasks: schedule exactly 1 study block (45 to 60 mins) per subtask before the task's due_date. Set task_id and subtask_id.
   * If a task has no subtasks (subtasks: []): schedule exactly 1 study block (45 to 60 mins) for the task itself before its due_date. Set task_id.
+  * If an uncompleted task's due_date has already passed (before {start_date_str}), still schedule its uncompleted blocks on the earliest available open study days starting from {start_date_str}.
   * Never omit or leave any uncompleted task unscheduled.
 
 2. Chronological Week Ordering & First-Day Priority:
@@ -1682,14 +1743,15 @@ CRITICAL RULES TO STRICTLY ENFORCE:
 7. Weekly Spaced Revision (Quizzes & Summaries):
 - For each active subject that has available quizzes or summaries, schedule weekly retention practice into open slots on available study days:
   * Priority 1: Required tasks and subtasks are scheduled first before their due_dates.
-  * Priority 2 (Weekly Quizzes): Schedule 1 quiz session per active subject each week (session_type = "quiz", duration = question_count * 3 mins, approximately 3 minutes per question). Quizzes take priority over reading summaries.
+  * Priority 2 (Weekly Quizzes): Schedule 1 quiz session per active subject each week (session_type = "quiz", duration = question_count * 3 mins, approximately 3 minutes per question). When time is tight, prioritize including quizzes over standalone summary sessions.
   * Priority 3 (Weekly Summaries): If daily target study hours allow, schedule 1 summary review session per active subject each week (session_type = "study", duration = 30 mins).
 - If a week has heavy task deadlines, omit the 30-minute summary sessions and keep only the quick quizzes.
 - If a week has ample free study hours, include both 1 quiz and 1 summary per active subject across available study days.
 
-8. Single-Subject Focus for Summaries and Quizzes:
+8. Single-Subject Focus & Summary-Before-Quiz Order:
 - On any single calendar day, all summary reading sessions and quiz practice sessions MUST belong to the exact same subject.
-- Tasks and subtasks are exempt from this restriction and can be scheduled on any study day.
+- MANDATORY ORDERING: Whenever both a summary reading session and a quiz session are scheduled on the same day for a subject, the summary session MUST ALWAYS be scheduled earlier in the day than the quiz session (read the summary first, then take the quiz; never schedule a quiz before the summary on the same day).
+- Tasks and subtasks are exempt from these restrictions and can be scheduled on any study day.
 
 9. Quiz Score Filtering:
 - Prioritize quizzes with 0 attempts or low average scores (< 60%).
@@ -1706,27 +1768,13 @@ CRITICAL RULES TO STRICTLY ENFORCE:
 - Return a JSON object matching the required schema with a list of schedule_blocks.
 - Use 24-hour time "HH:MM" for start_time and end_time (e.g. "12:00", "12:30", "14:00", "15:00")."""
 
-        client = genai.Client(api_key=gemini_api_key)
-        try:
-            response = client.models.generate_content(
-                model="gemini-3.5-flash-lite",
-                contents=prompt_str,
-                config={
-                    "response_mime_type": "application/json",
-                    "response_schema": TimetablePlanResponse
-                }
-            )
-        except Exception:
-            response = client.models.generate_content(
-                model="gemini-3.5-flash",
-                contents=prompt_str,
-                config={
-                    "response_mime_type": "application/json",
-                    "response_schema": TimetablePlanResponse
-                }
-            )
-
-        ai_data = TimetablePlanResponse.model_validate_json(response.text)
+        client = get_genai_client(gemini_api_key)
+        ai_data = generate_structured_with_fallback(
+            client,
+            prompt_str,
+            TimetablePlanResponse,
+            TIMETABLE_MODELS,
+        )
 
         supabase.table("schedule_blocks").delete().eq("semester_id", semester_id).eq("is_completed", False).execute()
 
@@ -2111,8 +2159,18 @@ def daily_check(semester_id: Optional[str] = None, body: Optional[DailyCheckBody
 
         blocks_count = future_blocks.count if future_blocks.count is not None else 0
 
+        past_uncompleted = (
+            supabase.table("schedule_blocks")
+            .select("id", count="exact", head=True)
+            .eq("semester_id", target_sem_id)
+            .eq("is_completed", False)
+            .lt("start_time", today_start_iso)
+            .execute()
+        )
+        has_past_uncompleted = (past_uncompleted.count or 0) > 0
+
         generated_blocks = []
-        if blocks_count == 0 or target_force:
+        if blocks_count == 0 or has_past_uncompleted or target_force:
             generated_blocks = generate_schedule_blocks(target_sem_id)
 
         streak_query = supabase.table("streaks").select("*").eq("semester_id", target_sem_id).execute()

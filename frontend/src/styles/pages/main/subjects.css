@@ -15,7 +15,6 @@
 .subjectPillsRow {
     display: flex;
     flex-direction: row;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     width: 100%;
@@ -26,7 +25,6 @@
 .subjectPillsContainer {
     display: flex;
     flex-direction: row;
-    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
     min-width: 0;
@@ -36,13 +34,97 @@
 .subjectPillsScrollBox {
     display: flex;
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 10px;
-    max-width: 100%;
-    overflow: visible;
     padding: 2px 0;
     box-sizing: border-box;
+}
+
+.moreSubjectsWrapper {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.moreSubjectsButton {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 15px;
+    border-radius: 30px;
+    background-color: #F3F1EC;
+    border: 1px solid #D5CEBE;
+    color: #333333;
+    padding: 0 16px;
+    height: 42px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.moreSubjectsButton:hover {
+    background-color: #E9E6DF;
+    border-color: #B9B4A8;
+    color: #111111;
+}
+
+.moreSubjectsChevron {
+    transition: transform 0.2s ease;
+}
+
+.moreSubjectsChevronOpen {
+    transform: rotate(180deg);
+    transition: transform 0.2s ease;
+}
+
+.moreSubjectsMenu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    min-width: 190px;
+    max-width: 260px;
+    max-height: 260px;
+    overflow-y: auto;
+    background-color: #FFFFFF;
+    border: 1px solid #D5CEBE;
+    border-radius: 12px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    z-index: 60;
+}
+
+.moreSubjectsOption {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-size: 14.5px;
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 12px;
+    text-align: left;
+    color: #222222;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.moreSubjectsOption:hover {
+    background-color: #EAF2FB;
+    color: #1F5FA8;
+}
+
+.moreSubjectsOptionName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .manageSubjectsButton {
@@ -82,7 +164,7 @@
     padding: 0 18px;
     width: auto;
     min-width: 90px;
-    max-width: 190px;
+    max-width: 165px;
     height: 42px;
     box-sizing: border-box;
     display: inline-flex;
@@ -109,7 +191,7 @@
     padding: 0 18px;
     width: auto;
     min-width: 90px;
-    max-width: 190px;
+    max-width: 165px;
     height: 42px;
     box-sizing: border-box;
     display: inline-flex;
@@ -136,7 +218,7 @@
     padding: 0 18px;
     width: auto;
     min-width: 90px;
-    max-width: 190px;
+    max-width: 165px;
     height: 42px;
     box-sizing: border-box;
     display: inline-flex;

@@ -1,6 +1,6 @@
 import { API_BASE_URL } from '../../lib/api';
 import { useState, useEffect, useRef } from 'react';
-import { BookOpen, Upload, File, CircleHelp } from 'lucide-react';
+import { BookOpen, Upload, File, CircleHelp, ChevronDown } from 'lucide-react';
 import SummaryPopup from '../../components/summaryPopup.jsx'
 import QuizInfoPopup from '../../components/quizInfoPopup.jsx'
 import QuizPopup from '../../components/quizPopup.jsx'
@@ -92,8 +92,17 @@ function Subjects() {
     const [quizActive, setQuizActive] = useState(false);
     const [manageSubjectsPopupStatus, setManageSubjectsPopupStatus] = useState(false);
     const [addSubjectPopupStatus, setAddSubjectPopupStatus] = useState(false);
+    const getMaxVisiblePills = () => {
+        if (window.innerWidth < 1050) return 2;
+        if (window.innerWidth < 1360) return 3;
+        return 4;
+    };
+
     const [isUploading, setIsUploading] = useState(false);
     const fileInputReference = useRef(null);
+    const [maxVisiblePills, setMaxVisiblePills] = useState(getMaxVisiblePills);
+    const [moreDropdownOpen, setMoreDropdownOpen] = useState(false);
+    const moreDropdownRef = useRef(null);
 
     const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false);
 
@@ -108,6 +117,41 @@ function Subjects() {
         }
         return 1;
     });
+
+    let visibleSubjects = sortedSubjects;
+    let overflowSubjects = [];
+
+    if (sortedSubjects.length > maxVisiblePills) {
+        const selectedIdx = subject
+            ? sortedSubjects.findIndex((item) => item.id === subject.id)
+            : -1;
+        if (selectedIdx >= maxVisiblePills) {
+            const selectedItem = sortedSubjects[selectedIdx];
+            visibleSubjects = [...sortedSubjects.slice(0, maxVisiblePills - 1), selectedItem];
+            const visibleIds = new Set(visibleSubjects.map((item) => item.id));
+            overflowSubjects = sortedSubjects.filter((item) => !visibleIds.has(item.id));
+        } else {
+            visibleSubjects = sortedSubjects.slice(0, maxVisiblePills);
+            overflowSubjects = sortedSubjects.slice(maxVisiblePills);
+        }
+    }
+
+    useEffect(() => {
+        const handleResize = () => {
+            setMaxVisiblePills(getMaxVisiblePills());
+        };
+        const handleClickOutside = (event) => {
+            if (moreDropdownRef.current && !moreDropdownRef.current.contains(event.target)) {
+                setMoreDropdownOpen(false);
+            }
+        };
+        window.addEventListener('resize', handleResize);
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => {
+            window.removeEventListener('resize', handleResize);
+            document.removeEventListener('mousedown', handleClickOutside);
+        };
+    }, []);
     const handleAddNewSubject = (newSubject) => {
         setSubjects((previousSubjects) => [...previousSubjects, newSubject]);
         setCache((previousCache) => ({
@@ -569,33 +613,73 @@ function Subjects() {
                 <>
             <div className='subjectPillsRow'>
                 <div className='subjectPillsContainer'>
-                    <div className='subjectPillsScrollBox'>
-                        {sortedSubjects.map((subjectItem) => {
-                            const isSelected = subject?.id === subjectItem.id;
-                            const isInactive = subjectItem.is_active_in_schedule === false;
+                    {visibleSubjects.length > 0 && (
+                        <div className='subjectPillsScrollBox'>
+                            {visibleSubjects.map((subjectItem) => {
+                                const isSelected = subject?.id === subjectItem.id;
+                                const isInactive = subjectItem.is_active_in_schedule === false;
 
-                            let pillClass = 'subjectPill';
-                            if (isSelected) {
-                                pillClass = 'subPillActive';
-                            } else if (isInactive) {
-                                pillClass = 'subjectPillInactive';
-                            }
+                                let pillClass = 'subjectPill';
+                                if (isSelected) {
+                                    pillClass = 'subPillActive';
+                                } else if (isInactive) {
+                                    pillClass = 'subjectPillInactive';
+                                }
 
-                            return (
-                                <button
-                                    className={pillClass}
-                                    key={subjectItem.id} 
-                                    onClick={() => setSubject(subjectItem)}
-                                    title={isInactive ? `${subjectItem.name} (Not in active timetable schedule)` : subjectItem.name}
-                                >
-                                    <span className='subjectPillName'>{subjectItem.name}</span>
-                                    {isInactive && (
-                                        <span className='pillOffBadge'>(Off)</span>
-                                    )}
-                                </button>
-                            );
-                        })}
-                    </div>
+                                return (
+                                    <button
+                                        className={pillClass}
+                                        key={subjectItem.id} 
+                                        onClick={() => setSubject(subjectItem)}
+                                        title={isInactive ? `${subjectItem.name} (Not in active timetable schedule)` : subjectItem.name}
+                                    >
+                                        <span className='subjectPillName'>{subjectItem.name}</span>
+                                        {isInactive && (
+                                            <span className='pillOffBadge'>(Off)</span>
+                                        )}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
+                    {overflowSubjects.length > 0 && (
+                        <div className='moreSubjectsWrapper' ref={moreDropdownRef}>
+                            <button
+                                type='button'
+                                className='moreSubjectsButton'
+                                onClick={() => setMoreDropdownOpen((prev) => !prev)}
+                            >
+                                <span>+{overflowSubjects.length} more</span>
+                                <ChevronDown
+                                    size={16}
+                                    className={moreDropdownOpen ? 'moreSubjectsChevronOpen' : 'moreSubjectsChevron'}
+                                />
+                            </button>
+                            {moreDropdownOpen && (
+                                <div className='moreSubjectsMenu'>
+                                    {overflowSubjects.map((subjectItem) => {
+                                        const isInactive = subjectItem.is_active_in_schedule === false;
+                                        return (
+                                            <button
+                                                type='button'
+                                                key={subjectItem.id}
+                                                className='moreSubjectsOption'
+                                                onClick={() => {
+                                                    setSubject(subjectItem);
+                                                    setMoreDropdownOpen(false);
+                                                }}
+                                            >
+                                                <span className='moreSubjectsOptionName'>{subjectItem.name}</span>
+                                                {isInactive && (
+                                                    <span className='pillOffBadge'>(Off)</span>
+                                                )}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+                    )}
                     <button
                         type='button'
                         className='addSubject'

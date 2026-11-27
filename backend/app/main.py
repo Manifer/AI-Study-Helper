@@ -706,6 +706,7 @@ def load_subjects(semester_id: str):
                         "score": attempt.get("score", 0),
                         "total_questions": attempt.get("total_questions", 0),
                         "correct_answers": attempt.get("correct_answers", 0),
+                        "answers": attempt.get("answers"),
                         "completed_at": attempt.get("completed_at", "")
                     })
 

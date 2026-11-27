@@ -829,27 +829,25 @@ function Timetable() {
                                                     let sessionLabel = 'Study';
                                                     let mainTitle = block.title || '';
                                                     let subtaskParentTitle = '';
+                                                    let linkedTask = null;
 
                                                     if (block.subtask_id) {
                                                         sessionLabel = 'Subtask';
                                                         const matchedSubtask = subtasks.find((st) => st.id === block.subtask_id);
                                                         if (matchedSubtask) {
                                                             mainTitle = matchedSubtask.description;
-                                                            const parentTask = tasks.find((t) => t.id === matchedSubtask.task_id);
-                                                            if (parentTask) {
-                                                                subtaskParentTitle = parentTask.title;
-                                                            }
+                                                            linkedTask = tasks.find((t) => t.id === matchedSubtask.task_id) || null;
                                                         } else if (block.task_id) {
-                                                            const parentTask = tasks.find((t) => t.id === block.task_id);
-                                                            if (parentTask) {
-                                                                subtaskParentTitle = parentTask.title;
-                                                            }
+                                                            linkedTask = tasks.find((t) => t.id === block.task_id) || null;
+                                                        }
+                                                        if (linkedTask) {
+                                                            subtaskParentTitle = linkedTask.title;
                                                         }
                                                     } else if (block.task_id) {
                                                         sessionLabel = 'Task';
-                                                        const matchedTask = tasks.find((t) => t.id === block.task_id);
-                                                        if (matchedTask) {
-                                                            mainTitle = matchedTask.title;
+                                                        linkedTask = tasks.find((t) => t.id === block.task_id) || null;
+                                                        if (linkedTask) {
+                                                            mainTitle = linkedTask.title;
                                                         }
                                                     } else if (block.session_type === 'quiz' || block.quiz_id) {
                                                         sessionLabel = 'Quiz';
@@ -858,6 +856,26 @@ function Timetable() {
                                                         sessionLabel = 'Summary';
                                                         mainTitle = mainTitle.replace(/^(Summary)[\s:\-–—]+/i, '').replace(/[\s:\-–—]+Summary$/i, '');
                                                     }
+
+                                                    let urgencyStatus = null;
+                                                    if (linkedTask && linkedTask.due_date && !block.is_completed && !linkedTask.is_completed) {
+                                                        const dueDt = parseLocalIsoDate(linkedTask.due_date);
+                                                        if (dueDt) {
+                                                            const todayDt = new Date();
+                                                            todayDt.setHours(0, 0, 0, 0);
+                                                            const diffDays = Math.round((dueDt.getTime() - todayDt.getTime()) / (1000 * 60 * 60 * 24));
+                                                            if (diffDays < 0) {
+                                                                urgencyStatus = 'overdue';
+                                                            } else if (diffDays <= 3) {
+                                                                urgencyStatus = 'due_soon';
+                                                            }
+                                                        }
+                                                    }
+
+                                                    const isUrgentBlock = urgencyStatus !== null;
+                                                    const displayBlockColor = isUrgentBlock ? '#DC2626' : blockColor;
+                                                    const cardBgColor = isUrgentBlock ? '#FEE2E2' : `${blockColor}1F`;
+                                                    const cardBorderColor = isUrgentBlock ? '#F87171' : `${blockColor}59`;
 
                                                     const isQuizOrSummary = sessionLabel === 'Quiz' || sessionLabel === 'Summary';
                                                     const isShortSession = isQuizOrSummary || durationMinutes <= 30;
@@ -871,16 +889,16 @@ function Timetable() {
                                                     return (
                                                         <div
                                                             key={block.id}
-                                                            className={`${block.is_completed ? 'timetableBlockCardCompleted' : 'timetableBlockCard'}${isUltraCompact || isQuizOrSummary ? ' timetableBlockCardCompact' : ''}`}
+                                                            className={`${block.is_completed ? 'timetableBlockCardCompleted' : 'timetableBlockCard'}${isUltraCompact || isQuizOrSummary ? ' timetableBlockCardCompact' : ''}${isUrgentBlock ? ' timetableBlockCardUrgent' : ''}`}
                                                             style={{
                                                                 top: `${top}px`,
                                                                 height: `${height}px`,
                                                                 left: blockLeftStyle,
                                                                 width: blockWidthStyle,
                                                                 right: sameStartBlocks.length > 1 ? 'auto' : '4px',
-                                                                backgroundColor: `${blockColor}1F`,
-                                                                borderColor: `${blockColor}59`,
-                                                                borderLeftColor: blockColor
+                                                                backgroundColor: cardBgColor,
+                                                                borderColor: cardBorderColor,
+                                                                borderLeftColor: displayBlockColor
                                                             }}
                                                             title={tooltipText}
                                                             onClick={() => setSelectedBlock({
@@ -893,12 +911,13 @@ function Timetable() {
                                                                 endFmt: endFmt,
                                                                 durationMinutes: durationMinutes,
                                                                 blockColor: blockColor,
+                                                                urgencyStatus: urgencyStatus,
                                                                 dateFormatted: `${d.name}, ${d.dayNum} ${d.month} ${d.year}`
                                                             })}
                                                         >
                                                             {isQuizOrSummary ? (
                                                                 <div className="timetableBlockSimpleRow">
-                                                                    <span className={block.is_completed ? 'timetableBlockSimpleTitleCompleted' : 'timetableBlockSimpleTitle'} style={{ color: blockColor }}>
+                                                                    <span className={block.is_completed ? 'timetableBlockSimpleTitleCompleted' : 'timetableBlockSimpleTitle'} style={{ color: displayBlockColor }}>
                                                                         {sessionLabel}
                                                                     </span>
                                                                     <button
@@ -915,7 +934,7 @@ function Timetable() {
                                                                 </div>
                                                             ) : isUltraCompact ? (
                                                                 <div className="timetableBlockCompactRow">
-                                                                    <span className="timetableBlockSubjectOverline" style={{ color: blockColor }}>
+                                                                    <span className="timetableBlockSubjectOverline" style={{ color: displayBlockColor }}>
                                                                         {overlineText}
                                                                     </span>
                                                                     <span className={block.is_completed ? 'timetableBlockTitleCompactCompleted' : 'timetableBlockTitleCompact'}>
@@ -936,7 +955,7 @@ function Timetable() {
                                                             ) : (
                                                                 <>
                                                                     <div className="timetableBlockHeader">
-                                                                        <span className="timetableBlockSubjectOverline" style={{ color: blockColor }}>
+                                                                        <span className="timetableBlockSubjectOverline" style={{ color: displayBlockColor }}>
                                                                             {overlineText}
                                                                         </span>
                                                                         <button
@@ -1157,6 +1176,10 @@ function Timetable() {
                                 <span className="blockDetailInfoLabel">Status:</span>
                                 {selectedBlock.is_completed ? (
                                     <span className="blockDetailStatusBadgeCompleted">Completed</span>
+                                ) : selectedBlock.urgencyStatus === 'overdue' ? (
+                                    <span className="blockDetailStatusBadgeUrgent">Overdue</span>
+                                ) : selectedBlock.urgencyStatus === 'due_soon' ? (
+                                    <span className="blockDetailStatusBadgeUrgent">Due Soon</span>
                                 ) : (
                                     <span className="blockDetailStatusBadgePending">Pending</span>
                                 )}

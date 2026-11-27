@@ -1718,9 +1718,10 @@ CRITICAL RULES TO STRICTLY ENFORCE:
 1. 14-Day Advance Window & Universal Task Scheduling:
 - Schedule events only within {start_date_str} to {end_date_str}.
 - MANDATORY FOR ALL UNCOMPLETED TASKS:
+  * Prioritize tasks with the closest due_dates or overdue due_dates first.
   * If a task has subtasks: schedule exactly 1 study block (45 to 60 mins) per subtask before the task's due_date. Set task_id and subtask_id.
   * If a task has no subtasks (subtasks: []): schedule exactly 1 study block (45 to 60 mins) for the task itself before its due_date. Set task_id.
-  * If an uncompleted task's due_date has already passed (before {start_date_str}), still schedule its uncompleted blocks on the earliest available open study days starting from {start_date_str}.
+  * If an uncompleted task's due_date has already passed (before {start_date_str}), still schedule its uncompleted blocks on the earliest available open days starting from {start_date_str}.
   * Never omit or leave any uncompleted task unscheduled.
 
 2. Chronological Week Ordering & First-Day Priority:
@@ -1729,8 +1730,10 @@ CRITICAL RULES TO STRICTLY ENFORCE:
 - Front-load preparation: schedule earlier subtasks, tasks without subtasks, or weekly revision sessions onto the first available study days of the week rather than delaying until the days immediately before deadlines.
 - Distribute study sessions across all non-rest study days with target_study_hours > 0 so that no open study day is left arbitrarily empty.
 
-3. Rest Days:
-- If a date has is_rest_day == true, schedule ZERO study sessions on that day.
+3. Rest Days & Urgent Deadline Override:
+- Normally, if a date has is_rest_day == true, schedule ZERO study sessions on that day.
+- URGENT DEADLINE OVERRIDE (Tasks/Subtasks ONLY): If an uncompleted task is already overdue or its due_date is very close (within 3 days of {start_date_str}, or on/before the next non-rest study day) and there are not enough non-rest study slots before its deadline, you MUST use the earliest available rest day(s) before or near the deadline (up to 3 hours max per rest day) to schedule those urgent task or subtask blocks so deadlines are not missed due to consecutive rest days.
+- NEVER schedule standalone summary reading or quiz practice sessions onto rest days.
 
 4. Blocked Class Times & Mandatory 30-Minute Class Buffers:
 - Strictly prohibit scheduling any study session during, 30 minutes before, or 30 minutes after any class in blocked_class_times.
@@ -1739,7 +1742,7 @@ CRITICAL RULES TO STRICTLY ENFORCE:
 5. Buffer Breaks Between Study Sessions:
 - Leave at least 15 minutes of free break time between consecutive study sessions.
 - Never schedule more than 60 minutes continuously for a single block.
-- Total scheduled study hours on any day must not exceed that day's target_study_hours.
+- Total scheduled study hours on any non-rest day must not exceed that day's target_study_hours (the only exception is the Urgent Deadline Override on rest days in Rule 3, capped at 3 hours/day).
 
 6. STRICT STUDY HOURS (10:00 to 21:00 ONLY):
 - PRIMARY STUDY WINDOW: Afternoon between 12:00 and 18:00 (12:00 PM to 6:00 PM). Schedule study sessions here first.

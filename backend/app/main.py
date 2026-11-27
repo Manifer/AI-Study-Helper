@@ -1602,11 +1602,21 @@ def generate_schedule_blocks(semester_id: str):
                     "id": st["id"],
                     "description": st["description"]
                 })
+            is_urgent = False
+            due_raw = t.get("due_date")
+            if due_raw:
+                try:
+                    due_dt = datetime.strptime(str(due_raw)[:10], "%Y-%m-%d").date()
+                    if (due_dt - today_date).days <= 3:
+                        is_urgent = True
+                except Exception:
+                    pass
             tasks_for_prompt.append({
                 "task_id": t["id"],
                 "subject_id": t["subject_id"],
                 "title": t["title"],
-                "due_date": t.get("due_date"),
+                "due_date": due_raw,
+                "is_urgent": is_urgent,
                 "subtasks": subtask_items
             })
 
@@ -1725,16 +1735,16 @@ CRITICAL RULES TO STRICTLY ENFORCE:
   * Never omit or leave any uncompleted task unscheduled.
 
 2. Chronological Week Ordering & First-Day Priority:
-- Always schedule forward chronologically starting from the very first available non-rest study day in each week (e.g. schedule the week's first available study day like Monday first, then Tuesday, then Wednesday, etc.).
-- NEVER skip or leave blank the first available study day of a week when there are tasks, subtasks, quizzes, or summaries to schedule.
-- Front-load preparation: schedule earlier subtasks, tasks without subtasks, or weekly revision sessions onto the first available study days of the week rather than delaying until the days immediately before deadlines.
+- For all normal tasks (`is_urgent == false`), summaries, and quizzes, ONLY schedule on days with `is_rest_day == false` and `target_study_hours > 0`, starting chronologically from the first available non-rest study day.
+- NEVER skip or leave blank the first available non-rest study day of a week when there are tasks, subtasks, quizzes, or summaries to schedule.
+- Front-load preparation: schedule earlier subtasks, tasks without subtasks, or weekly revision sessions onto the first available non-rest study days rather than delaying until the days immediately before deadlines.
 - Distribute study sessions across all non-rest study days with target_study_hours > 0 so that no open study day is left arbitrarily empty.
 
 3. Rest Days & Urgent Deadline Override:
-- Normally, if a date has is_rest_day == true, schedule ZERO study sessions on that day.
-- URGENT DEADLINE OVERRIDE (Tasks/Subtasks ONLY): If an uncompleted task is already overdue or its due_date is very close (within 3 days of {start_date_str}, or on/before the next non-rest study day) and there are not enough non-rest study slots before its deadline, you MUST use the earliest available rest day(s) before or near the deadline (up to 3 hours max per rest day) to schedule those urgent task or subtask blocks so deadlines are not missed due to consecutive rest days.
+- Normally, if a date has `is_rest_day == true`, schedule ZERO study sessions on that day.
+- URGENT DEADLINE OVERRIDE (ONLY `is_urgent == true` tasks/subtasks): Check the `is_urgent` boolean on every task in `uncompleted_tasks`. ONLY tasks with `is_urgent == true` (overdue or due within 3 days) are allowed on rest days (`is_rest_day == true`), and ONLY when non-rest study days cannot fit them before their deadline (up to 3 hours max per rest day).
 - Rest days used under this Urgent Deadline Override MUST STILL strictly obey Rule 4: check that day's blocked_class_times and never overlap any class session or its 30-minute before/after buffers.
-- NEVER schedule standalone summary reading or quiz practice sessions onto rest days.
+- STRICT REST-DAY BAN: NEVER schedule ANY task with `is_urgent == false` (such as tasks due 4+ days from {start_date_str}), and NEVER schedule ANY standalone summary reading or quiz practice session onto a day with `is_rest_day == true`. Non-urgent tasks MUST wait for a `is_rest_day == false` day.
 
 4. Blocked Class Times & Mandatory 30-Minute Class Buffers:
 - ABSOLUTE RULE FOR ALL DAYS (including regular study days AND rest days under Urgent Deadline Override): strictly prohibit scheduling any study session during, 30 minutes before, or 30 minutes after ANY class in blocked_class_times.

@@ -1733,11 +1733,13 @@ CRITICAL RULES TO STRICTLY ENFORCE:
 3. Rest Days & Urgent Deadline Override:
 - Normally, if a date has is_rest_day == true, schedule ZERO study sessions on that day.
 - URGENT DEADLINE OVERRIDE (Tasks/Subtasks ONLY): If an uncompleted task is already overdue or its due_date is very close (within 3 days of {start_date_str}, or on/before the next non-rest study day) and there are not enough non-rest study slots before its deadline, you MUST use the earliest available rest day(s) before or near the deadline (up to 3 hours max per rest day) to schedule those urgent task or subtask blocks so deadlines are not missed due to consecutive rest days.
+- Rest days used under this Urgent Deadline Override MUST STILL strictly obey Rule 4: check that day's blocked_class_times and never overlap any class session or its 30-minute before/after buffers.
 - NEVER schedule standalone summary reading or quiz practice sessions onto rest days.
 
 4. Blocked Class Times & Mandatory 30-Minute Class Buffers:
-- Strictly prohibit scheduling any study session during, 30 minutes before, or 30 minutes after any class in blocked_class_times.
-- For example, if a class runs from 13:00 to 14:00, no study session may be scheduled between 12:30 and 14:30. Every session before a class must end at least 30 minutes before the class starts (e.g. by 12:30), and every session after a class must start at least 30 minutes after the class ends (e.g. at or after 14:30).
+- ABSOLUTE RULE FOR ALL DAYS (including regular study days AND rest days under Urgent Deadline Override): strictly prohibit scheduling any study session during, 30 minutes before, or 30 minutes after ANY class in blocked_class_times.
+- Every block before a class MUST end at least 30 minutes before class start_time (end_time <= class_start - 30 mins), and every block after a class MUST start at least 30 minutes after class end_time (start_time >= class_end + 30 mins).
+- For example, if a class runs from 13:00 to 14:00, no study session may overlap 12:30–14:30. Even for brief classes (e.g. 12:00 to 12:01), the class is blocked until at least 12:31 (so do NOT schedule at 12:15; schedule at 12:45 or 13:00 onward, or before 11:30).
 
 5. Buffer Breaks Between Study Sessions:
 - Leave at least 15 minutes of free break time between consecutive study sessions.

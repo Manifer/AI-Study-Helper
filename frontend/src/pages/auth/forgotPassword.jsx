@@ -40,24 +40,31 @@ function ForgotPassword() {
         setLoading(true);
 
         try {
+            const resetRedirectUrl = `${window.location.origin}/resetPassword`;
             const response = await fetch(`${API_BASE_URL}/api/auth/forgot-password`, {
                 method: "POST",
                 headers: { 
                     "Content-Type": "application/json" 
                 },
                 body: JSON.stringify({
-                    email: email
+                    email: email,
+                    redirect_to: resetRedirectUrl
                 })
             });
-            const data = await response.json();
+            let data = null;
+            try {
+                data = await response.json();
+            } catch (parseErr) {
+                data = null;
+            }
             if (!response.ok) {
-                const errorMsg = typeof data.detail === 'string' 
+                const errorMsg = data && typeof data.detail === 'string' 
                 ? data.detail 
-                : data.detail?.[0]?.msg || 'Failed to send reset link';
+                : (data && data.detail?.[0]?.msg) || `Failed to send reset link (status ${response.status})`;
                 setServerError(errorMsg);
                 return;
             }
-            alert(data.message || 'Password reset link sent to your email!');
+            alert((data && data.message) || 'Password reset link sent to your email!');
             navigate('/login');
         }
         catch (err) {

@@ -1,5 +1,5 @@
 import { API_BASE_URL } from '../../lib/api';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import reactLogo from '../../assets/react.svg';
@@ -17,6 +17,92 @@ function ResetPassword() {
 
     const [serverError, setServerError] = useState('');
     const [loading, setLoading] = useState(false);
+    const [recoverySession, setRecoverySession] = useState({ accessToken: '', refreshToken: '' });
+
+    useEffect(() => {
+        let isMounted = true;
+
+        const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+            if (!isMounted) return;
+            if ((event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session?.access_token) {
+                setRecoverySession({
+                    accessToken: session.access_token,
+                    refreshToken: session.refresh_token || ''
+                });
+                setServerError('');
+            }
+        });
+
+        const initRecoverySession = async () => {
+            const hashStr = window.location.hash ? window.location.hash.replace(/^#/, '') : '';
+            const hashParams = new URLSearchParams(hashStr);
+            const searchParams = new URLSearchParams(window.location.search || '');
+
+            const urlError = hashParams.get('error_description') || searchParams.get('error_description') || hashParams.get('error') || searchParams.get('error');
+            if (urlError) {
+                if (isMounted) {
+                    setServerError(urlError.replace(/\+/g, ' '));
+                }
+                return;
+            }
+
+            const hashAccess = hashParams.get('access_token');
+            const hashRefresh = hashParams.get('refresh_token') || '';
+            if (hashAccess) {
+                if (isMounted) {
+                    setRecoverySession({ accessToken: hashAccess, refreshToken: hashRefresh });
+                }
+                if (hashRefresh) {
+                    try {
+                        await supabase.auth.setSession({
+                            access_token: hashAccess,
+                            refresh_token: hashRefresh
+                        });
+                    } catch (err) {
+                        console.error('Failed to hydrate recovery session:', err);
+                    }
+                }
+                return;
+            }
+
+            const authCode = searchParams.get('code');
+            if (authCode) {
+                try {
+                    const { data: exchangeData, error: exchangeErr } = await supabase.auth.exchangeCodeForSession(authCode);
+                    if (!exchangeErr && exchangeData?.session?.access_token && isMounted) {
+                        setRecoverySession({
+                            accessToken: exchangeData.session.access_token,
+                            refreshToken: exchangeData.session.refresh_token || ''
+                        });
+                        return;
+                    }
+                } catch (err) {
+                    console.error('Recovery code exchange error:', err);
+                }
+            }
+
+            const { data: sessionData } = await supabase.auth.getSession();
+            if (isMounted) {
+                if (sessionData?.session?.access_token) {
+                    setRecoverySession({
+                        accessToken: sessionData.session.access_token,
+                        refreshToken: sessionData.session.refresh_token || ''
+                    });
+                } else {
+                    setServerError('Invalid or expired password reset link. Please request a new reset email.');
+                }
+            }
+        };
+
+        initRecoverySession();
+
+        return () => {
+            isMounted = false;
+            if (authListener && authListener.subscription) {
+                authListener.subscription.unsubscribe();
+            }
+        };
+    }, []);
 
     const checkErrors = () => {
         let valid = true;
@@ -62,10 +148,17 @@ function ResetPassword() {
         if (checkErrors() === false) {
             return;
         }
-        setLoading(true);
 
         const { data: sessionData } = await supabase.auth.getSession();
-        const token = sessionData?.session?.access_token || "";
+        const token = sessionData?.session?.access_token || recoverySession.accessToken || '';
+        const refreshToken = sessionData?.session?.refresh_token || recoverySession.refreshToken || '';
+
+        if (!token) {
+            setServerError('Your password reset link is missing or expired. Please request a new reset email.');
+            return;
+        }
+
+        setLoading(true);
 
         try {
             const response = await fetch(`${API_BASE_URL}/api/auth/reset-password`, {
@@ -75,25 +168,38 @@ function ResetPassword() {
                 },
                 body: JSON.stringify({
                     password: password,
-                    access_token: token
+                    access_token: token,
+                    refresh_token: refreshToken
                 })
             });
-            
-            const data = await response.json();
+
+            let data = null;
+            try {
+                data = await response.json();
+            } catch (parseErr) {
+                data = null;
+            }
             if (!response.ok) {
-                const errorMsg = typeof data.detail === 'string' 
+                const errorMsg = data && typeof data.detail === 'string' 
                 ? data.detail 
-                : data.detail?.[0]?.msg || 'Failed to reset password';
+                : (data && data.detail?.[0]?.msg) || `Failed to reset password (status ${response.status})`;
                 setServerError(errorMsg);
                 return;
             }
 
-            alert(data.message || 'Your password has been reset successfully! Please log in with your new password.');
+            try {
+                await supabase.auth.signOut();
+            } catch (signOutErr) {
+                console.error('Sign out after reset error:', signOutErr);
+            }
+            localStorage.removeItem('access_token');
+
+            alert((data && data.message) || 'Your password has been reset successfully! Please log in with your new password.');
             navigate('/login');
         } catch (err) {
-        setServerError('An unexpected error occurred. Please try again.');
+            setServerError('An unexpected error occurred. Please try again.');
         } finally {
-        setLoading(false);
+            setLoading(false);
         }
     };
 

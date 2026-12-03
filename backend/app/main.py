@@ -2,6 +2,7 @@ import os
 import io
 import math
 import random
+from urllib.parse import urlparse
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -164,10 +165,12 @@ class LoginRegister(BaseModel):
 
 class ForgotPassword(BaseModel):
     email: str
+    redirect_to: Optional[str] = None
 
 class ResetPassword(BaseModel):
     password: str
     access_token: str
+    refresh_token: Optional[str] = ""
 
 @app.post("/api/auth/login", tags=["Auth"])
 def login(payload: LoginRegister):
@@ -209,14 +212,28 @@ def register(payload: LoginRegister):
             detail=str(e)
         )
 
+def resolve_reset_redirect_url(raw_redirect: Optional[str]) -> str:
+    if raw_redirect:
+        parsed = urlparse(raw_redirect)
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme == "http" and host in ("localhost", "127.0.0.1"):
+            return raw_redirect
+        if parsed.scheme == "https" and (host == "ai-study-helper-capstone.vercel.app" or host.endswith(".vercel.app")):
+            return raw_redirect
+    env_frontend = os.getenv("FRONTEND_URL")
+    if env_frontend:
+        return f"{env_frontend.rstrip('/')}/resetPassword"
+    return "https://ai-study-helper-capstone.vercel.app/resetPassword"
+
 @app.post("/api/auth/forgot-password", tags=["Auth"])
 def forgotPassword(payload: ForgotPassword):
     """Sends a password reset email (used by forgotPassword.jsx)."""
     try:
+        redirect_url = resolve_reset_redirect_url(payload.redirect_to)
         with get_auth_client() as auth_client:
             auth_client.auth.reset_password_for_email(
                 payload.email,
-                {"redirect_to": "http://localhost:5173/resetPassword"}
+                {"redirect_to": redirect_url}
             )
         return {
             "message": "Password reset link sent successfully. Please check your email."
@@ -230,9 +247,14 @@ def forgotPassword(payload: ForgotPassword):
 @app.post("/api/auth/reset-password", tags=["Auth"])
 def resetPassword(payload: ResetPassword):
     """Updates the user password from the reset link (used by resetPassword.jsx)."""
+    if not payload.access_token or not payload.access_token.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Your password reset link is invalid or has expired. Please request a new reset email."
+        )
     try:
         with get_auth_client() as auth_client:
-            auth_client.auth.set_session(payload.access_token, "")
+            auth_client.auth.set_session(payload.access_token, payload.refresh_token or "")
             auth_client.auth.update_user({
                 "password": payload.password
             })
@@ -240,9 +262,15 @@ def resetPassword(payload: ResetPassword):
             "message": "Password reset successfully. Please log in with your new password."
         }
     except Exception as e:
+        err_msg = str(e)
+        if "Auth session missing" in err_msg or "refresh_token" in err_msg or "JWT" in err_msg or "expired" in err_msg.lower():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Your password reset link is invalid or has expired. Please request a new reset email."
+            )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
+            detail=err_msg
         )
 
 

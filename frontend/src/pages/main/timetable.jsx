@@ -617,6 +617,42 @@ function Timetable() {
         };
     });
 
+    const getUrgencyStatus = (dueDateStr, isCompleted) => {
+        if (!dueDateStr || isCompleted) return null;
+        const dueDt = parseLocalIsoDate(dueDateStr);
+        if (!dueDt) return null;
+        const todayDt = new Date();
+        todayDt.setHours(0, 0, 0, 0);
+        const diffDays = Math.round((dueDt.getTime() - todayDt.getTime()) / (1000 * 60 * 60 * 24));
+        if (diffDays < 0) return 'overdue';
+        if (diffDays <= 3) return 'due_soon';
+        return null;
+    };
+
+    const DEADLINE_TYPE_ORDER = { Exam: 0, Test: 1, Assignment: 2 };
+    const deadlinesByDate = {};
+    for (let tIdx = 0; tIdx < tasks.length; tIdx = tIdx + 1) {
+        const taskItem = tasks[tIdx];
+        if (!taskItem || !taskItem.due_date) continue;
+        const dueIso = String(taskItem.due_date).substring(0, 10);
+        if (!deadlinesByDate[dueIso]) {
+            deadlinesByDate[dueIso] = [];
+        }
+        deadlinesByDate[dueIso].push(taskItem);
+    }
+    Object.keys(deadlinesByDate).forEach((isoKey) => {
+        deadlinesByDate[isoKey].sort((a, b) => {
+            if (Boolean(a.is_completed) !== Boolean(b.is_completed)) {
+                return a.is_completed ? 1 : -1;
+            }
+            const aOrder = DEADLINE_TYPE_ORDER[a.type] ?? 3;
+            const bOrder = DEADLINE_TYPE_ORDER[b.type] ?? 3;
+            if (aOrder !== bOrder) return aOrder - bOrder;
+            return (a.title || '').localeCompare(b.title || '');
+        });
+    });
+    const hasWeekDeadlines = weekDays.some((d) => (deadlinesByDate[d.isoDate] || []).length > 0);
+
     return (
         <div className="timetablePage">
             <div className="timetableHeader">
@@ -703,6 +739,67 @@ function Timetable() {
                                 </div>
                             ))}
                         </div>
+
+                        {hasWeekDeadlines && (
+                            <div className="timetableDeadlinesRow">
+                                <div className="timetableDeadlinesLabel">DUE</div>
+                                {weekDays.map((d) => {
+                                    const dayDeadlines = deadlinesByDate[d.isoDate] || [];
+                                    return (
+                                        <div key={d.weekday} className="timetableDeadlinesDayCell">
+                                            {dayDeadlines.map((task) => {
+                                                const matchedSubject = subjects.find((s) => s.id === task.subject_id);
+                                                const subjectName = matchedSubject?.name || 'Subject';
+                                                const baseColor = matchedSubject?.color || '#3B82F6';
+                                                const taskType = task.type || 'Task';
+                                                const urgencyStatus = getUrgencyStatus(task.due_date, task.is_completed);
+                                                const isUrgent = urgencyStatus !== null;
+                                                const accentColor = task.is_completed ? '#94A3B8' : (isUrgent ? '#DC2626' : baseColor);
+                                                const pillBg = task.is_completed ? '#F3F4F6' : (isUrgent ? '#FEE2E2' : `${baseColor}1C`);
+                                                const pillBorder = task.is_completed ? '#D1D5DB' : (isUrgent ? '#F87171' : `${baseColor}55`);
+
+                                                return (
+                                                    <button
+                                                        key={task.id}
+                                                        type="button"
+                                                        className={`timetableDeadlinePill${task.is_completed ? ' timetableDeadlinePillCompleted' : ''}${isUrgent ? ' timetableDeadlinePillUrgent' : ''}`}
+                                                        style={{
+                                                            backgroundColor: pillBg,
+                                                            borderColor: pillBorder,
+                                                            borderLeftColor: accentColor
+                                                        }}
+                                                        title={`[${subjectName}] ${taskType} Due: ${task.title}`}
+                                                        onClick={() => setSelectedBlock({
+                                                            id: `deadline-${task.id}`,
+                                                            task_id: task.id,
+                                                            isDeadlineOnly: true,
+                                                            is_completed: Boolean(task.is_completed),
+                                                            subjectName: subjectName,
+                                                            sessionAction: `${taskType} Deadline`,
+                                                            mainTitle: task.title,
+                                                            subtaskParentTitle: '',
+                                                            startFmt: '',
+                                                            endFmt: '',
+                                                            durationMinutes: 0,
+                                                            blockColor: baseColor,
+                                                            urgencyStatus: urgencyStatus,
+                                                            dateFormatted: `${d.name}, ${d.dayNum} ${d.month} ${d.year}`
+                                                        })}
+                                                    >
+                                                        <span className="timetableDeadlineType" style={{ color: accentColor }}>
+                                                            {taskType}
+                                                        </span>
+                                                        <span className={task.is_completed ? 'timetableDeadlineTitleCompleted' : 'timetableDeadlineTitle'}>
+                                                            {task.title}
+                                                        </span>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
 
                         <div className="timetableGridScroll" ref={gridScrollRef}>
                             <div className="timetableGridBody">
@@ -857,20 +954,9 @@ function Timetable() {
                                                         mainTitle = mainTitle.replace(/^(Summary)[\s:\-–—]+/i, '').replace(/[\s:\-–—]+Summary$/i, '');
                                                     }
 
-                                                    let urgencyStatus = null;
-                                                    if (linkedTask && linkedTask.due_date && !block.is_completed && !linkedTask.is_completed) {
-                                                        const dueDt = parseLocalIsoDate(linkedTask.due_date);
-                                                        if (dueDt) {
-                                                            const todayDt = new Date();
-                                                            todayDt.setHours(0, 0, 0, 0);
-                                                            const diffDays = Math.round((dueDt.getTime() - todayDt.getTime()) / (1000 * 60 * 60 * 24));
-                                                            if (diffDays < 0) {
-                                                                urgencyStatus = 'overdue';
-                                                            } else if (diffDays <= 3) {
-                                                                urgencyStatus = 'due_soon';
-                                                            }
-                                                        }
-                                                    }
+                                                    const urgencyStatus = linkedTask
+                                                        ? getUrgencyStatus(linkedTask.due_date, block.is_completed || linkedTask.is_completed)
+                                                        : null;
 
                                                     const isUrgentBlock = urgencyStatus !== null;
                                                     const displayBlockColor = isUrgentBlock ? '#DC2626' : blockColor;
@@ -1168,10 +1254,12 @@ function Timetable() {
                                 <Calendar size={14} color="#64748B" />
                                 <span>{selectedBlock.dateFormatted}</span>
                             </div>
-                            <div className="blockDetailInfoRow">
-                                <Clock size={14} color="#64748B" />
-                                <span>{selectedBlock.startFmt} – {selectedBlock.endFmt} ({selectedBlock.durationMinutes} mins)</span>
-                            </div>
+                            {!selectedBlock.isDeadlineOnly && (
+                                <div className="blockDetailInfoRow">
+                                    <Clock size={14} color="#64748B" />
+                                    <span>{selectedBlock.startFmt} – {selectedBlock.endFmt} ({selectedBlock.durationMinutes} mins)</span>
+                                </div>
+                            )}
                             <div className="blockDetailInfoRow">
                                 <span className="blockDetailInfoLabel">Status:</span>
                                 {selectedBlock.is_completed ? (
@@ -1191,7 +1279,11 @@ function Timetable() {
                                 type="button"
                                 className="blockDetailToggleButton"
                                 onClick={() => {
-                                    handleToggleScheduleBlock(selectedBlock.id);
+                                    if (selectedBlock.isDeadlineOnly) {
+                                        handleToggleTask(selectedBlock.task_id);
+                                    } else {
+                                        handleToggleScheduleBlock(selectedBlock.id);
+                                    }
                                     setSelectedBlock((prev) => prev ? { ...prev, is_completed: !prev.is_completed } : null);
                                 }}
                             >

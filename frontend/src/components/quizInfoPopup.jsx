@@ -1,5 +1,5 @@
 import '../styles/components/quizInfoPopup.css'
-import { CircleX, File, Trash } from 'lucide-react';
+import { CircleX, File } from 'lucide-react';
 import { formatDate } from '../utils/formatDate';
 
 function QuizInfoPopup({title, subject, attempts = [], questionsCount, date, summary, onClose, startQuiz, onReviewAttempt}) {
@@ -88,10 +88,6 @@ function QuizInfoPopup({title, subject, attempts = [], questionsCount, date, sum
                     </div>
                     {/* footer */}
                     <div className='quizInfoFooter'>
-                        <button className='deleteQuiz'>
-                            <Trash size={16}/>
-                            <span>Delete Quiz</span>
-                        </button>
                         <button className='startQuiz' onClick={startQuiz}>Start Quiz</button>
                     </div>
                 </div>

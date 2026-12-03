@@ -268,29 +268,11 @@
 .quizInfoFooter {
     display: flex;
     flex-direction: row;
-    justify-content: space-between;
+    justify-content: flex-end;
     align-items: center;
     padding: 14px 30px;
     border-top: #F7F5F0 2px solid;
     flex-shrink: 0;
-}
-
-.deleteQuiz {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    width: auto;
-    min-width: 155px;
-    border: #F7F5F0 2px solid;
-    border-radius: 12px;
-    padding: 12px 20px;
-    font-size: 16px;
-    font-family: Georgia, 'Times New Roman', Times, serif;
-    color: #B3261E;
-    white-space: nowrap;
-    cursor: pointer;
 }
 
 .startQuiz {
@@ -304,12 +286,6 @@
     color: white;
     white-space: nowrap;
     cursor: pointer;
-}
-
-.deleteQuiz:hover {
-    background-color: #FDF2F2;
-    border-color: #FCA5A5;
-    color: #991B1B;
 }
 
 .startQuiz:hover {

@@ -9,7 +9,7 @@ from pathlib import Path
 import httpx
 from fastapi import FastAPI, Depends, Header, HTTPException, status, UploadFile, File, Form, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from supabase import create_client, Client
 from supabase.lib.client_options import SyncClientOptions
 from typing import List, Dict, Optional
@@ -874,11 +874,14 @@ def add_subject(body: AddSubject):
 # 6. SUMMARY 
 # ==============================================================================
 
+QUIZ_OPTION_FORMAT_RULES = """- Options Format: Provide 4 distinct, plain-text option strings in `options` without letter or number prefixes like "A.", "B)", or "1.".
+- Correct Answer Rule (CRITICAL): `correct_answer` MUST be an exact, character-for-character verbatim copy of one of the 4 strings in `options`. NEVER return only a letter ("A", "B", "C", "D"), an option number, or a reworded/partial answer."""
+
 class QuizQuestionOutput(BaseModel):
     question_number: int
     prompt: str
-    options: List[str]
-    correct_answer: str
+    options: List[str] = Field(description="Exactly 4 distinct plain-text multiple-choice option strings, without A/B/C/D prefixes.")
+    correct_answer: str = Field(description="Exact, character-for-character copy of one element in options. Never output only a letter like 'A' or 'B'.")
     explanation: str
 
 class GlossaryItem(BaseModel):
@@ -928,7 +931,8 @@ Summary Requirements:
 
 Quiz Requirements:
 - A minimum of 5 multiple-choice questions (or more if needed to cover the material).
-- Each question must include 4 distinct options, the correct answer, and an educational explanation explaining why that choice is correct.
+- Each question must include 4 distinct options, the exact correct answer, and an educational explanation explaining why that choice is correct.
+{QUIZ_OPTION_FORMAT_RULES}
 
 Study Material:
 {extracted_text}"""
@@ -1047,7 +1051,8 @@ Generate a minimum of 5 questions. If more questions are required to thoroughly 
 Quiz Requirements:
 - Title: Concise and descriptive (maximum 6-8 words).
 - Questions: A minimum of 5 multiple-choice questions testing conceptual understanding and application.
-- Format: Each question must include 4 distinct options (A, B, C, D), identify the correct answer, and provide a clear explanatory rationale.{previous_questions_section}
+- Format: Each question must include 4 distinct options, the exact correct answer, and a clear explanatory rationale.
+{QUIZ_OPTION_FORMAT_RULES}{previous_questions_section}
 
 Study Material:
 {text_content}"""

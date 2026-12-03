@@ -59,31 +59,37 @@ def get_auth_client():
         auth_http_client.close()
 
 SUMMARY_QUIZ_MODELS = [
-    "gemini-3.5-flash",
     "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash",
     "gemini-3.1-flash-lite",
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
+    "gemini-3.7-flash",
+    "gemini-3.8-flash",
+    "gemini-flash-latest",
 ]
 
 TIMETABLE_MODELS = [
     "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-3.6-flash",
     "gemini-3.5-flash",
     "gemini-3.1-flash-lite",
-    "gemini-2.5-flash-lite",
-    "gemini-2.5-flash",
+    "gemini-3.7-flash",
+    "gemini-3.8-flash",
 ]
 
 def get_genai_client(api_key: str):
     return genai.Client(
         api_key=api_key,
         http_options=types.HttpOptions(
-            timeout=45000,
+            timeout=25000,
             retry_options=types.HttpRetryOptions(attempts=1),
         ),
     )
 
 def generate_structured_with_fallback(client, contents: str, response_schema, model_candidates: list):
+    preferred_error = None
     last_error = None
     for model_name in model_candidates:
         try:
@@ -98,15 +104,28 @@ def generate_structured_with_fallback(client, contents: str, response_schema, mo
             return response_schema.model_validate_json(response.text)
         except Exception as err:
             last_error = err
+            if "404" not in str(err) and "NOT_FOUND" not in str(err):
+                if preferred_error is None:
+                    preferred_error = err
             continue
-    raise last_error
+    raise (preferred_error if preferred_error is not None else last_error)
 
 def raise_ai_http_error(err: Exception):
     err_str = str(err)
+    if "401" in err_str or "UNAUTHENTICATED" in err_str or "API key not valid" in err_str:
+        raise HTTPException(
+            status_code=500,
+            detail="Gemini API key is invalid or expired. Please check backend GEMINI_API_KEY configuration."
+        )
     if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str or "quota" in err_str.lower():
         raise HTTPException(
             status_code=429,
             detail="AI service is temporarily busy or daily quota is reached across all fallback models. Please try again in a little while."
+        )
+    if "503" in err_str or "504" in err_str or "UNAVAILABLE" in err_str or "DEADLINE_EXCEEDED" in err_str:
+        raise HTTPException(
+            status_code=503,
+            detail="AI service is experiencing high demand or timed out across fallback models. Please try again in a moment."
         )
     raise HTTPException(status_code=500, detail=f"AI generation failed: {err_str}")
 

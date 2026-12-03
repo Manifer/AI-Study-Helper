@@ -754,20 +754,15 @@ function Timetable() {
                                                 const taskType = task.type || 'Task';
                                                 const urgencyStatus = getUrgencyStatus(task.due_date, task.is_completed);
                                                 const isUrgent = urgencyStatus !== null;
-                                                const accentColor = task.is_completed ? '#94A3B8' : (isUrgent ? '#DC2626' : baseColor);
-                                                const pillBg = task.is_completed ? '#F3F4F6' : (isUrgent ? '#FEE2E2' : `${baseColor}1C`);
-                                                const pillBorder = task.is_completed ? '#D1D5DB' : (isUrgent ? '#F87171' : `${baseColor}55`);
+                                                const accentColor = task.is_completed ? '#CBD5E1' : (isUrgent ? '#DC2626' : baseColor);
 
                                                 return (
                                                     <button
                                                         key={task.id}
                                                         type="button"
-                                                        className={`timetableDeadlinePill${task.is_completed ? ' timetableDeadlinePillCompleted' : ''}${isUrgent ? ' timetableDeadlinePillUrgent' : ''}`}
-                                                        style={{
-                                                            backgroundColor: pillBg,
-                                                            borderColor: pillBorder,
-                                                            borderLeftColor: accentColor
-                                                        }}
+                                                        className={`timetableDeadlineStrip${task.is_completed ? ' timetableDeadlineStripCompleted' : ''}`}
+                                                        style={{ backgroundColor: accentColor }}
+                                                        aria-label={`${subjectName} ${taskType} due: ${task.title}`}
                                                         title={`[${subjectName}] ${taskType} Due: ${task.title}`}
                                                         onClick={() => setSelectedBlock({
                                                             id: `deadline-${task.id}`,
@@ -785,14 +780,7 @@ function Timetable() {
                                                             urgencyStatus: urgencyStatus,
                                                             dateFormatted: `${d.name}, ${d.dayNum} ${d.month} ${d.year}`
                                                         })}
-                                                    >
-                                                        <span className="timetableDeadlineType" style={{ color: accentColor }}>
-                                                            {taskType}
-                                                        </span>
-                                                        <span className={task.is_completed ? 'timetableDeadlineTitleCompleted' : 'timetableDeadlineTitle'}>
-                                                            {task.title}
-                                                        </span>
-                                                    </button>
+                                                    />
                                                 );
                                             })}
                                         </div>

@@ -290,7 +290,7 @@
     display: flex;
     flex-direction: row;
     align-items: stretch;
-    border-bottom: 1.5px solid #ECE7DE;
+    border-bottom: 1px solid #ECE7DE;
     background-color: #FCFBF8;
     flex-shrink: 0;
 }
@@ -300,15 +300,15 @@
     flex-shrink: 0;
     box-sizing: border-box;
     font-family: Georgia, 'Times New Roman', Times, serif;
-    font-size: 10px;
+    font-size: 9px;
     font-weight: 700;
     color: #8C867A;
     letter-spacing: 0.6px;
     text-transform: uppercase;
     text-align: right;
-    padding: 8px 10px 8px 4px;
+    padding: 4px 10px 4px 4px;
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: flex-end;
 }
 
@@ -317,69 +317,31 @@
     min-width: 0;
     box-sizing: border-box;
     border-left: 1px solid #F0ECE4;
-    padding: 5px 4px;
+    padding: 4px 5px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    justify-content: center;
+    gap: 3px;
 }
 
-.timetableDeadlinePill {
+.timetableDeadlineStrip {
     width: 100%;
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1px;
-    padding: 4px 6px;
-    border: 1px solid transparent;
-    border-left-width: 3px;
-    border-radius: 6px;
-    text-align: left;
+    height: 8px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
     cursor: pointer;
-    transition: filter 0.12s ease;
+    display: block;
+    transition: filter 0.12s ease, transform 0.12s ease;
 }
 
-.timetableDeadlinePill:hover {
-    filter: brightness(0.96);
+.timetableDeadlineStrip:hover {
+    filter: brightness(0.88);
+    transform: scaleY(1.25);
 }
 
-.timetableDeadlinePillCompleted {
-    opacity: 0.68;
-}
-
-.timetableDeadlineType {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
-    line-height: 1.15;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
-}
-
-.timetableDeadlineTitle,
-.timetableDeadlineTitleCompleted {
-    font-family: Georgia, 'Times New Roman', Times, serif;
-    font-size: 11px;
-    font-weight: 600;
-    color: #1E293B;
-    line-height: 1.2;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
-}
-
-.timetableDeadlinePillUrgent .timetableDeadlineTitle {
-    color: #991B1B;
-}
-
-.timetableDeadlineTitleCompleted {
-    color: #6B7280;
-    text-decoration: line-through;
+.timetableDeadlineStripCompleted {
+    opacity: 0.55;
 }
 
 .timetableGridScroll {

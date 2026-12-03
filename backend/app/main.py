@@ -1926,88 +1926,69 @@ def generate_schedule_blocks(semester_id: str):
             "prioritized_quizzes": quizzes_for_prompt
         }
 
-        prompt_str = f"""You are an expert AI academic schedule planner designed specifically for at-risk students.
-Generate a realistic, stress-free 14-day study timetable based strictly on the provided student workload and calendar constraints.
+        required_subtask_blocks = sum(len(t.get("subtasks") or []) for t in tasks_for_prompt)
+        required_standalone_task_blocks = sum(1 for t in tasks_for_prompt if len(t.get("subtasks") or []) == 0)
+        required_total_task_blocks = required_subtask_blocks + required_standalone_task_blocks
+
+        prompt_str = f"""You are a deterministic AI academic timetable scheduler for students.
+Produce a realistic 14-day schedule ({start_date_str} to {end_date_str}) strictly from the Context Data below.
 
 Context Data (JSON):
 {json.dumps(prompt_context)}
 
-CRITICAL RULES TO STRICTLY ENFORCE:
-1. 14-Day Advance Window & Universal Task Scheduling:
-- Schedule events only within {start_date_str} to {end_date_str}.
-- MANDATORY FOR ALL UNCOMPLETED TASKS (`Assignment`, `Test`, `Exam`):
-  * Prioritize tasks with the closest due_dates or overdue due_dates first.
-  * Check each task's `type` (`Assignment`, `Test`, or `Exam`) and `subtasks`:
-    - If a task has subtasks (whether `Assignment`, `Test`, or `Exam`): schedule ONLY 1 study block (45 to 60 mins) per uncompleted subtask in order, and do NOT create a separate parent task block. Set task_id and subtask_id.
-    - If a task has no subtasks (`subtasks: []`, whether `Assignment`, `Test`, or `Exam`): schedule exactly 1 study/prep block (45 to 60 mins) for the task itself. Set task_id and leave subtask_id null.
-  * Deadline timing:
-    - For `Test` and `Exam` tasks (not already overdue): schedule all prep/subtask blocks strictly before `due_date` (at least 1 day before the test/exam whenever open study days exist, and never after `due_date`).
-    - For `Assignment` tasks (not already overdue): schedule all task/subtask blocks on or before `due_date` (never after `due_date`).
-    - If an uncompleted task's `due_date` has already passed (before {start_date_str}), still schedule its uncompleted blocks on the earliest available open days starting from {start_date_str}.
-  * Never omit or leave any uncompleted task unscheduled.
+REQUIRED WORKLOAD SUMMARY:
+- Required subtask blocks: {required_subtask_blocks} (every uncompleted subtask across all tasks in `uncompleted_tasks`).
+- Required standalone task blocks: {required_standalone_task_blocks} (every task in `uncompleted_tasks` with `subtasks: []`).
+- Total mandatory task/subtask blocks to output: {required_total_task_blocks} (ZERO omissions, ZERO duplicates).
 
-2. Chronological Week Ordering & Real-Item-Only Scheduling:
-- For all normal tasks (`is_urgent == false`), summaries, and quizzes, ONLY schedule on days with `is_rest_day == false` and `target_study_hours > 0`, starting chronologically from the first available non-rest study day.
-- NEVER skip or leave blank the first available non-rest study day of a week when there are real unscheduled tasks, subtasks, quizzes, or summaries remaining.
-- Front-load preparation: schedule earlier subtasks, tasks without subtasks, or weekly revision sessions onto the first available non-rest study days rather than delaying until the days immediately before deadlines.
-- ONLY schedule real items from `uncompleted_tasks`, `available_summaries`, and `prioritized_quizzes`. Once all real items and allowed weekly summary/quiz sessions have been scheduled, LEAVE remaining days and remaining `target_study_hours` EMPTY — NEVER invent filler study or revision topics just to fill open days or hours.
+HARD SCHEDULING RULES:
+1. Date Window & Task / Subtask Rules (`Assignment`, `Test`, `Exam`):
+- Schedule ONLY between {start_date_str} and {end_date_str}. Prioritize overdue and nearest `due_date` tasks first.
+- Task WITH subtasks (`len(subtasks) > 0`, any `type`): output ONLY 1 block (45–60 mins) per uncompleted subtask in list order (`task_id` + `subtask_id`, `title` = exact subtask `description`). NEVER create a separate parent task block.
+- Task WITHOUT subtasks (`subtasks: []`, any `type`): output EXACTLY 1 block (45–60 mins) for the task (`task_id`, `subtask_id: null`, `title` = exact task `title`).
+- Deadline placement:
+  * `Test` / `Exam` (not overdue): schedule strictly BEFORE `due_date` (`date < due_date`, at least 1 day earlier whenever open study days exist; never after `due_date`).
+  * `Assignment` (not overdue): schedule on or before `due_date` (`date <= due_date`).
+  * Overdue (`due_date < {start_date_str}`): schedule on the earliest available open days starting from {start_date_str}.
 
-3. Rest Days & Urgent Deadline Override:
-- Normally, if a date has `is_rest_day == true`, schedule ZERO study sessions on that day.
-- URGENT DEADLINE OVERRIDE (ONLY `is_urgent == true` tasks/subtasks): Check the `is_urgent` boolean on every task in `uncompleted_tasks`. ONLY tasks with `is_urgent == true` (overdue or due within 3 days) are allowed on rest days (`is_rest_day == true`), and ONLY when non-rest study days cannot fit them before their deadline (up to 3 hours max per rest day).
-- Rest days used under this Urgent Deadline Override MUST STILL strictly obey Rule 4: check that day's blocked_class_times and never overlap any class session or its 30-minute before/after buffers.
-- STRICT REST-DAY BAN: NEVER schedule ANY task with `is_urgent == false` (such as tasks due 4+ days from {start_date_str}), and NEVER schedule ANY standalone summary reading or quiz practice session onto a day with `is_rest_day == true`. Non-urgent tasks MUST wait for a `is_rest_day == false` day.
+2. Real-Items-Only & Chronological Front-Loading:
+- Schedule normal items (`is_urgent == false` tasks, summaries, quizzes) ONLY on `is_rest_day == false` days with `target_study_hours > 0`, front-loading from the earliest open study day each week without leaving the first open day blank while real items remain.
+- NEVER invent generic study or revision blocks (e.g., "Fundamentals Review", "Core Principles", "Final Prep"). Once all {required_total_task_blocks} mandatory task/subtask blocks and allowed weekly summary/quiz blocks are scheduled, STOP and leave remaining days/hours empty.
 
-4. Blocked Class Times & Mandatory 30-Minute Class Buffers:
-- ABSOLUTE RULE FOR ALL DAYS (including regular study days AND rest days under Urgent Deadline Override): strictly prohibit scheduling any study session during, 30 minutes before, or 30 minutes after ANY class in blocked_class_times.
-- Every block before a class MUST end at least 30 minutes before class start_time (end_time <= class_start - 30 mins), and every block after a class MUST start at least 30 minutes after class end_time (start_time >= class_end + 30 mins).
-- For example, if a class runs from 13:00 to 14:00, no study session may overlap 12:30–14:30. Even for brief classes (e.g. 12:00 to 12:01), the class is blocked until at least 12:31 (so do NOT schedule at 12:15; schedule at 12:45 or 13:00 onward, or before 11:30).
+3. Rest Days (`is_rest_day == true`):
+- Default: 0 blocks on rest days.
+- Urgent override: ONLY tasks/subtasks with `is_urgent == true` may use a rest day, and ONLY if non-rest days cannot fit them before `due_date`.
+- HARD REST-DAY CAP: NEVER schedule more than 3 total hours (at most 3–4 blocks) on any single rest day. If more urgent blocks remain, spread them across later rest days or the next open study day.
+- NEVER place `is_urgent == false` tasks, summaries, or quizzes on a rest day.
 
-5. Buffer Breaks Between Study Sessions:
-- Leave at least 15 minutes of free break time between consecutive study sessions.
-- Never schedule more than 60 minutes continuously for a single block.
-- Total scheduled study hours on any non-rest day must not exceed that day's target_study_hours (the only exception is the Urgent Deadline Override on rest days in Rule 3, capped at 3 hours/day).
+4. Class Buffers (ALL Days Including Urgent Rest Days):
+- For every entry in `blocked_class_times`, block `[start_time - 30 mins, end_time + 30 mins]`.
+- Every session before a class must have `end_time <= class_start - 30 mins`; every session after a class must have `start_time >= class_end + 30 mins`.
 
-6. STRICT STUDY HOURS (10:00 to 21:00 ONLY):
-- PRIMARY STUDY WINDOW: Afternoon between 12:00 and 18:00 (12:00 PM to 6:00 PM). Schedule study sessions here first.
-- OVERFLOW WINDOWS: Only if afternoon slots are occupied by classes or target hours require it, schedule between 10:00 and 12:00 (late morning) or 18:00 and 21:00 (early evening).
-- ABSOLUTE PROHIBITION:
-  * NEVER schedule any session before 10:00 (no morning or night sessions before 10:00 AM).
-  * NEVER schedule any session starting or ending after 21:30.
-  * NEVER schedule at 00:00, 01:00, 02:00, 03:00, 04:00, 05:00, 06:00, 07:00, 08:00, 09:00, 22:00, 23:00.
-  * All times MUST be valid 24-hour HH:MM (e.g. 13:00 for 1 PM, 14:00 for 2 PM, 15:00 for 3 PM, 16:00 for 4 PM, 17:00 for 5 PM, 18:00 for 6 PM). Do NOT write 01:00, 02:00, 03:00 for afternoon times!
+5. Daily Hours, Session Duration & Study Window:
+- Window: STRICTLY `10:00` to `21:30` in 24-hour `HH:MM` (prefer `12:00–18:00`; overflow `10:00–12:00` or `18:00–21:30`). Never `< 10:00` or `> 21:30`, and never use 12-hour times like `01:00` for afternoon.
+- Duration & breaks: max 60 mins per block; at least 15 mins break between consecutive blocks.
+- Daily total on non-rest days must not exceed `target_study_hours`.
 
-7. Weekly Spaced Revision (Quizzes & Summaries):
-- For each active subject that actually has available entries in `prioritized_quizzes` or `available_summaries`, schedule weekly retention practice into open slots on available study days:
-  * Priority 1: Required tasks and subtasks are scheduled first before their due_dates.
-  * Priority 2 (Weekly Quizzes): Schedule 1 quiz session per active subject each week from `prioritized_quizzes` (session_type = "quiz", duration = question_count * 3 mins, approximately 3 minutes per question). When time is tight, prioritize including quizzes over standalone summary sessions.
-  * Priority 3 (Weekly Summaries): If daily target study hours allow, schedule 1 summary review session per active subject each week from `available_summaries` (session_type = "study", duration = 30 mins).
-- If an active subject has NO entries in `available_summaries` and NO entries in `prioritized_quizzes`, schedule ZERO summary, quiz, or generic revision blocks for it (only schedule its real `uncompleted_tasks`, if any).
-- When a subject has an upcoming `Test` or `Exam` in `uncompleted_tasks`, prioritize scheduling its available summary/quiz practice BEFORE that `Test`/`Exam`'s `due_date` rather than after it.
-- If a week has heavy task deadlines, omit the 30-minute summary sessions and keep only the quick quizzes.
-- If a week has ample free study hours, include both 1 quiz and 1 summary per active subject that actually has them across available study days.
+6. Weekly Summaries & Quizzes (STRICT HARD CAP):
+- Schedule tasks/subtasks FIRST (Priority 1).
+- Per Mon–Sun calendar week, schedule AT MOST 1 quiz (`session_type = "quiz"`, `duration = question_count * 3 mins`) and AT MOST 1 summary (`session_type = "study"`, `duration = 30 mins`) per active subject that actually appears in `prioritized_quizzes` / `available_summaries`.
+- Do NOT schedule multiple summaries or multiple quizzes for the same subject in the same Mon–Sun week. If a subject has no summaries/quizzes in the JSON, schedule 0 summary/quiz blocks for it.
+- Prioritize quizzes with 0 attempts or low `average_score < 60` (never schedule quizzes with 3+ attempts and `average_score >= 80`). If a week is tight, keep the quiz and skip the summary.
+- If a subject has an upcoming `Test` or `Exam`, place its weekly summary/quiz BEFORE that `Test`/`Exam`'s `due_date`.
+- Same-day focus: all summaries and quizzes on a single day must belong to ONE subject, and any summary MUST be scheduled strictly earlier than a quiz on the same day.
 
-8. Single-Subject Focus & Summary-Before-Quiz Order:
-- On any single calendar day, all summary reading sessions and quiz practice sessions MUST belong to the exact same subject.
-- MANDATORY ORDERING: Whenever both a summary reading session and a quiz session are scheduled on the same day for a subject, the summary session MUST ALWAYS be scheduled earlier in the day than the quiz session (read the summary first, then take the quiz; never schedule a quiz before the summary on the same day).
-- Tasks and subtasks are exempt from these restrictions and can be scheduled on any study day.
+7. Strict ID Linking & Output Schema:
+- `session_type`: use `"study"` for tasks, subtasks, and summaries; use `"quiz"` for quizzes.
+- EVERY block MUST copy exact IDs and exact titles verbatim from Context Data (no `"Task:"`, `"Subtask:"`, `"Summary:"`, or `"Quiz:"` prefixes):
+  * Subtask -> `task_id` + `subtask_id`, `session_type: "study"`
+  * Standalone task -> `task_id` (`subtask_id: null`), `session_type: "study"`
+  * Summary -> `summary_id`, `session_type: "study"`
+  * Quiz -> `quiz_id`, `session_type: "quiz"`
+- NEVER output a block where `task_id`, `subtask_id`, `summary_id`, and `quiz_id` are all null.
 
-9. Quiz Score Filtering:
-- Prioritize quizzes with 0 attempts or low average scores (< 60%).
-- Never schedule any quiz with 3+ attempts and an average score >= 80%.
-
-10. Session Type & Strict Item Linking (CRITICAL):
-- session_type must be one of: "study", "quiz", "revision".
-- EVERY block in `schedule_blocks` MUST reference an exact real ID from the provided JSON context (`task_id` + optional `subtask_id` from `uncompleted_tasks`, `summary_id` from `available_summaries`, or `quiz_id` from `prioritized_quizzes`).
-- NEVER output a block where `task_id`, `subtask_id`, `summary_id`, and `quiz_id` are all null, and NEVER invent custom topic titles such as "Fundamentals Review", "Core Principles", or "Final Prep".
-
-11. Title and Output Format:
-- For a subtask: title must be the exact subtask description without adding "Subtask:" prefix. Set task_id and subtask_id.
-- For a task without subtasks: title must be the exact task title. Set task_id.
-- For a summary: title must be the exact summary title without adding "Summary:" prefix. Set summary_id.
-- For a quiz: title must be the exact quiz title without adding "Quiz:" prefix. Set quiz_id.
-- Return a JSON object matching the required schema with a list of schedule_blocks.
-- Use 24-hour time "HH:MM" for start_time and end_time (e.g. "12:00", "12:30", "14:00", "15:00")."""
+FINAL CHECK BEFORE RESPONDING:
+Verify that (a) all {required_total_task_blocks} required task/subtask blocks are present with exact IDs and no parent duplicates, (b) every non-overdue `Test`/`Exam` block has `date < due_date`, (c) every active subject has at most 1 summary and 1 quiz per Mon–Sun week, (d) no rest day exceeds 3 total hours (or contains non-urgent tasks/summaries/quizzes), (e) zero blocks are unlinked/invented, and (f) all class buffers and `10:00–21:30` hours are respected."""
 
         client = get_genai_client(gemini_api_key)
         ai_data = generate_structured_with_fallback(

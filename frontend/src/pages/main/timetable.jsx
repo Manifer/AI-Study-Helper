@@ -618,14 +618,22 @@ function Timetable() {
     });
 
     const getUrgencyStatus = (dueDateStr, isCompleted) => {
-        if (!dueDateStr || isCompleted) return null;
+        if (!dueDateStr || isCompleted) {
+            return null;
+        }
         const dueDt = parseLocalIsoDate(dueDateStr);
-        if (!dueDt) return null;
+        if (!dueDt) {
+            return null;
+        }
         const todayDt = new Date();
         todayDt.setHours(0, 0, 0, 0);
         const diffDays = Math.round((dueDt.getTime() - todayDt.getTime()) / (1000 * 60 * 60 * 24));
-        if (diffDays < 0) return 'overdue';
-        if (diffDays <= 3) return 'due_soon';
+        if (diffDays < 0) {
+            return 'overdue';
+        }
+        if (diffDays <= 3) {
+            return 'due_soon';
+        }
         return null;
     };
 
@@ -633,25 +641,53 @@ function Timetable() {
     const deadlinesByDate = {};
     for (let tIdx = 0; tIdx < tasks.length; tIdx = tIdx + 1) {
         const taskItem = tasks[tIdx];
-        if (!taskItem || !taskItem.due_date) continue;
+        if (!taskItem || !taskItem.due_date) {
+            continue;
+        }
         const dueIso = String(taskItem.due_date).substring(0, 10);
         if (!deadlinesByDate[dueIso]) {
             deadlinesByDate[dueIso] = [];
         }
         deadlinesByDate[dueIso].push(taskItem);
     }
-    Object.keys(deadlinesByDate).forEach((isoKey) => {
+
+    const deadlineDateKeys = Object.keys(deadlinesByDate);
+    for (let kIdx = 0; kIdx < deadlineDateKeys.length; kIdx = kIdx + 1) {
+        const isoKey = deadlineDateKeys[kIdx];
         deadlinesByDate[isoKey].sort((a, b) => {
-            if (Boolean(a.is_completed) !== Boolean(b.is_completed)) {
-                return a.is_completed ? 1 : -1;
+            const aDone = Boolean(a.is_completed);
+            const bDone = Boolean(b.is_completed);
+            if (aDone !== bDone) {
+                if (aDone) {
+                    return 1;
+                }
+                return -1;
             }
-            const aOrder = DEADLINE_TYPE_ORDER[a.type] ?? 3;
-            const bOrder = DEADLINE_TYPE_ORDER[b.type] ?? 3;
-            if (aOrder !== bOrder) return aOrder - bOrder;
-            return (a.title || '').localeCompare(b.title || '');
+            let aOrder = 3;
+            if (DEADLINE_TYPE_ORDER[a.type] !== undefined) {
+                aOrder = DEADLINE_TYPE_ORDER[a.type];
+            }
+            let bOrder = 3;
+            if (DEADLINE_TYPE_ORDER[b.type] !== undefined) {
+                bOrder = DEADLINE_TYPE_ORDER[b.type];
+            }
+            if (aOrder !== bOrder) {
+                return aOrder - bOrder;
+            }
+            const aTitle = a.title ? a.title : '';
+            const bTitle = b.title ? b.title : '';
+            return aTitle.localeCompare(bTitle);
         });
-    });
-    const hasWeekDeadlines = weekDays.some((d) => (deadlinesByDate[d.isoDate] || []).length > 0);
+    }
+
+    let hasWeekDeadlines = false;
+    for (let wIdx = 0; wIdx < weekDays.length; wIdx = wIdx + 1) {
+        const weekDayDeadlines = deadlinesByDate[weekDays[wIdx].isoDate];
+        if (weekDayDeadlines && weekDayDeadlines.length > 0) {
+            hasWeekDeadlines = true;
+            break;
+        }
+    }
 
     return (
         <div className="timetablePage">
@@ -748,19 +784,45 @@ function Timetable() {
                                     return (
                                         <div key={d.weekday} className="timetableDeadlinesDayCell">
                                             {dayDeadlines.map((task) => {
-                                                const matchedSubject = subjects.find((s) => s.id === task.subject_id);
-                                                const subjectName = matchedSubject?.name || 'Subject';
-                                                const baseColor = matchedSubject?.color || '#3B82F6';
-                                                const taskType = task.type || 'Task';
+                                                let subjectName = 'Subject';
+                                                let baseColor = '#3B82F6';
+                                                for (let sIdx = 0; sIdx < subjects.length; sIdx = sIdx + 1) {
+                                                    if (subjects[sIdx].id === task.subject_id) {
+                                                        if (subjects[sIdx].name) {
+                                                            subjectName = subjects[sIdx].name;
+                                                        }
+                                                        if (subjects[sIdx].color) {
+                                                            baseColor = subjects[sIdx].color;
+                                                        }
+                                                        break;
+                                                    }
+                                                }
+
+                                                let taskType = 'Task';
+                                                if (task.type) {
+                                                    taskType = task.type;
+                                                }
+
                                                 const urgencyStatus = getUrgencyStatus(task.due_date, task.is_completed);
                                                 const isUrgent = urgencyStatus !== null;
-                                                const accentColor = task.is_completed ? '#CBD5E1' : (isUrgent ? '#DC2626' : baseColor);
+
+                                                let accentColor = baseColor;
+                                                if (task.is_completed) {
+                                                    accentColor = '#CBD5E1';
+                                                } else if (isUrgent) {
+                                                    accentColor = '#DC2626';
+                                                }
+
+                                                let stripClassName = 'timetableDeadlineStrip';
+                                                if (task.is_completed) {
+                                                    stripClassName = 'timetableDeadlineStrip timetableDeadlineStripCompleted';
+                                                }
 
                                                 return (
                                                     <button
                                                         key={task.id}
                                                         type="button"
-                                                        className={`timetableDeadlineStrip${task.is_completed ? ' timetableDeadlineStripCompleted' : ''}`}
+                                                        className={stripClassName}
                                                         style={{ backgroundColor: accentColor }}
                                                         aria-label={`${subjectName} ${taskType} due: ${task.title}`}
                                                         title={`[${subjectName}] ${taskType} Due: ${task.title}`}
@@ -942,9 +1004,11 @@ function Timetable() {
                                                         mainTitle = mainTitle.replace(/^(Summary)[\s:\-–—]+/i, '').replace(/[\s:\-–—]+Summary$/i, '');
                                                     }
 
-                                                    const urgencyStatus = linkedTask
-                                                        ? getUrgencyStatus(linkedTask.due_date, block.is_completed || linkedTask.is_completed)
-                                                        : null;
+                                                    let urgencyStatus = null;
+                                                    if (linkedTask) {
+                                                        const isDone = block.is_completed || linkedTask.is_completed;
+                                                        urgencyStatus = getUrgencyStatus(linkedTask.due_date, isDone);
+                                                    }
 
                                                     const isUrgentBlock = urgencyStatus !== null;
                                                     const displayBlockColor = isUrgentBlock ? '#DC2626' : blockColor;

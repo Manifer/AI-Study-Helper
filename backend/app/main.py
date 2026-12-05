@@ -1606,6 +1606,12 @@ class ScheduledBlockPlanItem(BaseModel):
 class TimetablePlanResponse(BaseModel):
     schedule_blocks: List[ScheduledBlockPlanItem]
 
+def get_block_start_time(row: Dict) -> str:
+    start_val = row.get("start_time")
+    if start_val:
+        return start_val
+    return ""
+
 def build_validated_schedule_rows(
     raw_blocks: List[ScheduledBlockPlanItem],
     semester_id: str,
@@ -1615,15 +1621,34 @@ def build_validated_schedule_rows(
     today_date,
     rest_dates: Optional[set] = None,
 ) -> List[Dict]:
-    valid_tasks = {t["task_id"]: t for t in tasks_for_prompt if t.get("task_id")}
-    valid_subtasks = {
-        st["id"]: (t, st)
-        for t in tasks_for_prompt if t.get("task_id")
-        for st in (t.get("subtasks") or []) if st.get("id")
-    }
-    valid_summaries = {s["id"]: s for s in summaries_data if s.get("id")}
-    valid_quizzes = {q["quiz_id"]: q for q in quizzes_for_prompt if q.get("quiz_id")}
-    blocked_rest_dates = rest_dates or set()
+    valid_tasks = {}
+    valid_subtasks = {}
+    for task_item in tasks_for_prompt:
+        task_id = task_item.get("task_id")
+        if task_id:
+            valid_tasks[task_id] = task_item
+            subtask_list = task_item.get("subtasks")
+            if subtask_list:
+                for subtask_item in subtask_list:
+                    subtask_id = subtask_item.get("id")
+                    if subtask_id:
+                        valid_subtasks[subtask_id] = (task_item, subtask_item)
+
+    valid_summaries = {}
+    for summary_item in summaries_data:
+        summary_id = summary_item.get("id")
+        if summary_id:
+            valid_summaries[summary_id] = summary_item
+
+    valid_quizzes = {}
+    for quiz_item in quizzes_for_prompt:
+        quiz_id = quiz_item.get("quiz_id")
+        if quiz_id:
+            valid_quizzes[quiz_id] = quiz_item
+
+    blocked_rest_dates = set()
+    if rest_dates is not None:
+        blocked_rest_dates = rest_dates
 
     seen_subtask_ids = set()
     seen_task_ids = set()
@@ -1646,11 +1671,14 @@ def build_validated_schedule_rows(
             et_clean = "0" + et_clean
 
         try:
-            sh, eh = int(st_clean[:2]), int(et_clean[:2])
+            sh = int(st_clean[:2])
+            eh = int(et_clean[:2])
             if 1 <= sh <= 6:
-                st_clean = f"{sh + 12:02d}{st_clean[2:]}"
+                sh = sh + 12
+                st_clean = f"{sh:02d}{st_clean[2:]}"
             if 1 <= eh <= 6:
-                et_clean = f"{eh + 12:02d}{et_clean[2:]}"
+                eh = eh + 12
+                et_clean = f"{eh:02d}{et_clean[2:]}"
         except Exception:
             pass
 
@@ -1662,8 +1690,14 @@ def build_validated_schedule_rows(
         linked_summary_id = None
         linked_quiz_id = None
         resolved_subject_id = block.subject_id
-        resolved_title = (block.title or "").strip()
-        valid_type = block.session_type if block.session_type in ["study", "quiz", "revision"] else "study"
+
+        resolved_title = ""
+        if block.title:
+            resolved_title = block.title.strip()
+
+        valid_type = "study"
+        if block.session_type in ["study", "quiz", "revision"]:
+            valid_type = block.session_type
 
         if block.subtask_id and block.subtask_id in valid_subtasks:
             parent_task, matched_st = valid_subtasks[block.subtask_id]
@@ -1681,10 +1715,17 @@ def build_validated_schedule_rows(
             linked_task_id = parent_task["task_id"]
             linked_subtask_id = block.subtask_id
             resolved_subject_id = parent_task["subject_id"]
-            resolved_title = resolved_title or matched_st.get("description") or parent_task.get("title") or ""
+            if not resolved_title:
+                if matched_st.get("description"):
+                    resolved_title = matched_st["description"]
+                elif parent_task.get("title"):
+                    resolved_title = parent_task["title"]
         elif block.task_id and block.task_id in valid_tasks:
             matched_task = valid_tasks[block.task_id]
-            if len(matched_task.get("subtasks") or []) > 0 or block.task_id in seen_task_ids:
+            matched_subtasks = matched_task.get("subtasks")
+            if matched_subtasks and len(matched_subtasks) > 0:
+                continue
+            if block.task_id in seen_task_ids:
                 continue
             due_raw = matched_task.get("due_date")
             if due_raw:
@@ -1697,7 +1738,8 @@ def build_validated_schedule_rows(
             seen_task_ids.add(block.task_id)
             linked_task_id = block.task_id
             resolved_subject_id = matched_task["subject_id"]
-            resolved_title = resolved_title or matched_task.get("title") or ""
+            if not resolved_title and matched_task.get("title"):
+                resolved_title = matched_task["title"]
         elif block.quiz_id and block.quiz_id in valid_quizzes:
             if date_clean in blocked_rest_dates:
                 continue
@@ -1705,19 +1747,26 @@ def build_validated_schedule_rows(
             linked_quiz_id = block.quiz_id
             resolved_subject_id = matched_quiz["subject_id"]
             valid_type = "quiz"
-            resolved_title = resolved_title or matched_quiz.get("title") or ""
+            if not resolved_title and matched_quiz.get("title"):
+                resolved_title = matched_quiz["title"]
         elif block.summary_id and block.summary_id in valid_summaries:
             if date_clean in blocked_rest_dates:
                 continue
             matched_summary = valid_summaries[block.summary_id]
             linked_summary_id = block.summary_id
             resolved_subject_id = matched_summary["subject_id"]
-            resolved_title = resolved_title or matched_summary.get("title") or ""
+            if not resolved_title and matched_summary.get("title"):
+                resolved_title = matched_summary["title"]
         else:
             continue
 
-        st_iso = f"{date_clean}T{st_clean + ':00' if len(st_clean) == 5 else st_clean}Z"
-        et_iso = f"{date_clean}T{et_clean + ':00' if len(et_clean) == 5 else et_clean}Z"
+        if len(st_clean) == 5:
+            st_clean = st_clean + ":00"
+        if len(et_clean) == 5:
+            et_clean = et_clean + ":00"
+
+        st_iso = f"{date_clean}T{st_clean}Z"
+        et_iso = f"{date_clean}T{et_clean}Z"
         insert_rows.append({
             "semester_id": semester_id,
             "subject_id": resolved_subject_id,
@@ -1733,7 +1782,7 @@ def build_validated_schedule_rows(
             "is_completed": False
         })
 
-    insert_rows.sort(key=lambda r: r.get("start_time") or "")
+    insert_rows.sort(key=get_block_start_time)
     return insert_rows
 
 def generate_schedule_blocks(semester_id: str):
@@ -1795,11 +1844,14 @@ def generate_schedule_blocks(semester_id: str):
                         is_urgent = True
                 except Exception:
                     pass
+            task_type = t.get("type")
+            if not task_type:
+                task_type = "Assignment"
             tasks_for_prompt.append({
                 "task_id": t["id"],
                 "subject_id": t["subject_id"],
                 "title": t["title"],
-                "type": t.get("type") or "Assignment",
+                "type": task_type,
                 "due_date": due_raw,
                 "days_until_due": days_until_due,
                 "is_urgent": is_urgent,
@@ -1857,7 +1909,11 @@ def generate_schedule_blocks(semester_id: str):
             supabase.table("schedule_blocks").delete().eq("semester_id", semester_id).eq("is_completed", False).execute()
             return []
 
-        has_urgent_tasks = any(t.get("is_urgent") for t in tasks_for_prompt)
+        has_urgent_tasks = False
+        for task_item in tasks_for_prompt:
+            if task_item.get("is_urgent"):
+                has_urgent_tasks = True
+                break
         rest_dates = set()
         calendar_days = []
         for i in range(15):
@@ -1885,11 +1941,15 @@ def generate_schedule_blocks(semester_id: str):
                     et = cs.get("end_time", "")[:5]
                     blocked_classes.append({"start_time": st, "end_time": et})
 
+            rest_day_policy = "NORMAL_STUDY_DAY"
+            if is_rest:
+                rest_day_policy = "URGENT_ONLY_MAX_3H"
+
             calendar_days.append({
                 "date": date_str,
                 "weekday": weekday_num,
                 "is_rest_day": is_rest,
-                "rest_day_policy": "URGENT_ONLY_MAX_3H" if is_rest else "NORMAL_STUDY_DAY",
+                "rest_day_policy": rest_day_policy,
                 "target_study_hours": target_hours,
                 "blocked_class_times": blocked_classes
             })

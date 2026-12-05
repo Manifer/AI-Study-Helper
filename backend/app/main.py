@@ -1613,29 +1613,17 @@ def build_validated_schedule_rows(
     summaries_data: List[Dict],
     quizzes_for_prompt: List[Dict],
     today_date,
+    rest_dates: Optional[set] = None,
 ) -> List[Dict]:
-    valid_tasks = {}
-    valid_subtasks = {}
-    for t in tasks_for_prompt:
-        t_id = t.get("task_id")
-        if t_id:
-            valid_tasks[t_id] = t
-            for st in (t.get("subtasks") or []):
-                st_id = st.get("id")
-                if st_id:
-                    valid_subtasks[st_id] = (t, st)
-
-    valid_summaries = {}
-    for s in summaries_data:
-        s_id = s.get("id")
-        if s_id:
-            valid_summaries[s_id] = s
-
-    valid_quizzes = {}
-    for q in quizzes_for_prompt:
-        q_id = q.get("quiz_id")
-        if q_id:
-            valid_quizzes[q_id] = q
+    valid_tasks = {t["task_id"]: t for t in tasks_for_prompt if t.get("task_id")}
+    valid_subtasks = {
+        st["id"]: (t, st)
+        for t in tasks_for_prompt if t.get("task_id")
+        for st in (t.get("subtasks") or []) if st.get("id")
+    }
+    valid_summaries = {s["id"]: s for s in summaries_data if s.get("id")}
+    valid_quizzes = {q["quiz_id"]: q for q in quizzes_for_prompt if q.get("quiz_id")}
+    blocked_rest_dates = rest_dates or set()
 
     seen_subtask_ids = set()
     seen_task_ids = set()
@@ -1652,31 +1640,22 @@ def build_validated_schedule_rows(
 
         st_clean = block.start_time.strip()
         et_clean = block.end_time.strip()
-
         if len(st_clean) == 4 and st_clean[1] == ":":
             st_clean = "0" + st_clean
         if len(et_clean) == 4 and et_clean[1] == ":":
             et_clean = "0" + et_clean
 
         try:
-            sh = int(st_clean[:2])
-            eh = int(et_clean[:2])
+            sh, eh = int(st_clean[:2]), int(et_clean[:2])
             if 1 <= sh <= 6:
-                sh = sh + 12
-                st_clean = f"{sh:02d}{st_clean[2:]}"
+                st_clean = f"{sh + 12:02d}{st_clean[2:]}"
             if 1 <= eh <= 6:
-                eh = eh + 12
-                et_clean = f"{eh:02d}{et_clean[2:]}"
+                et_clean = f"{eh + 12:02d}{et_clean[2:]}"
         except Exception:
             pass
 
         if st_clean < "10:00" or st_clean > "21:30" or et_clean > "21:30" or st_clean >= et_clean:
             continue
-
-        raw_subtask_id = block.subtask_id if block.subtask_id else None
-        raw_task_id = block.task_id if block.task_id else None
-        raw_summary_id = block.summary_id if block.summary_id else None
-        raw_quiz_id = block.quiz_id if block.quiz_id else None
 
         linked_task_id = None
         linked_subtask_id = None
@@ -1686,9 +1665,9 @@ def build_validated_schedule_rows(
         resolved_title = (block.title or "").strip()
         valid_type = block.session_type if block.session_type in ["study", "quiz", "revision"] else "study"
 
-        if raw_subtask_id and raw_subtask_id in valid_subtasks:
-            parent_task, matched_st = valid_subtasks[raw_subtask_id]
-            if raw_subtask_id in seen_subtask_ids:
+        if block.subtask_id and block.subtask_id in valid_subtasks:
+            parent_task, matched_st = valid_subtasks[block.subtask_id]
+            if block.subtask_id in seen_subtask_ids:
                 continue
             due_raw = parent_task.get("due_date")
             if due_raw:
@@ -1698,17 +1677,14 @@ def build_validated_schedule_rows(
                         continue
                 except Exception:
                     pass
-            seen_subtask_ids.add(raw_subtask_id)
+            seen_subtask_ids.add(block.subtask_id)
             linked_task_id = parent_task["task_id"]
-            linked_subtask_id = raw_subtask_id
+            linked_subtask_id = block.subtask_id
             resolved_subject_id = parent_task["subject_id"]
-            if not resolved_title:
-                resolved_title = matched_st.get("description") or parent_task.get("title") or ""
-        elif raw_task_id and raw_task_id in valid_tasks:
-            matched_task = valid_tasks[raw_task_id]
-            if len(matched_task.get("subtasks") or []) > 0:
-                continue
-            if raw_task_id in seen_task_ids:
+            resolved_title = resolved_title or matched_st.get("description") or parent_task.get("title") or ""
+        elif block.task_id and block.task_id in valid_tasks:
+            matched_task = valid_tasks[block.task_id]
+            if len(matched_task.get("subtasks") or []) > 0 or block.task_id in seen_task_ids:
                 continue
             due_raw = matched_task.get("due_date")
             if due_raw:
@@ -1718,32 +1694,30 @@ def build_validated_schedule_rows(
                         continue
                 except Exception:
                     pass
-            seen_task_ids.add(raw_task_id)
-            linked_task_id = raw_task_id
+            seen_task_ids.add(block.task_id)
+            linked_task_id = block.task_id
             resolved_subject_id = matched_task["subject_id"]
-            if not resolved_title:
-                resolved_title = matched_task.get("title") or ""
-        elif raw_quiz_id and raw_quiz_id in valid_quizzes:
-            matched_quiz = valid_quizzes[raw_quiz_id]
-            linked_quiz_id = raw_quiz_id
+            resolved_title = resolved_title or matched_task.get("title") or ""
+        elif block.quiz_id and block.quiz_id in valid_quizzes:
+            if date_clean in blocked_rest_dates:
+                continue
+            matched_quiz = valid_quizzes[block.quiz_id]
+            linked_quiz_id = block.quiz_id
             resolved_subject_id = matched_quiz["subject_id"]
             valid_type = "quiz"
-            if not resolved_title:
-                resolved_title = matched_quiz.get("title") or ""
-        elif raw_summary_id and raw_summary_id in valid_summaries:
-            matched_summary = valid_summaries[raw_summary_id]
-            linked_summary_id = raw_summary_id
+            resolved_title = resolved_title or matched_quiz.get("title") or ""
+        elif block.summary_id and block.summary_id in valid_summaries:
+            if date_clean in blocked_rest_dates:
+                continue
+            matched_summary = valid_summaries[block.summary_id]
+            linked_summary_id = block.summary_id
             resolved_subject_id = matched_summary["subject_id"]
-            if not resolved_title:
-                resolved_title = matched_summary.get("title") or ""
+            resolved_title = resolved_title or matched_summary.get("title") or ""
         else:
             continue
 
-        if len(st_clean) == 5:
-            st_clean = st_clean + ":00"
-        if len(et_clean) == 5:
-            et_clean = et_clean + ":00"
-
+        st_iso = f"{date_clean}T{st_clean + ':00' if len(st_clean) == 5 else st_clean}Z"
+        et_iso = f"{date_clean}T{et_clean + ':00' if len(et_clean) == 5 else et_clean}Z"
         insert_rows.append({
             "semester_id": semester_id,
             "subject_id": resolved_subject_id,
@@ -1753,12 +1727,13 @@ def build_validated_schedule_rows(
             "quiz_id": linked_quiz_id,
             "session_type": valid_type,
             "title": resolved_title,
-            "start_time": f"{date_clean}T{st_clean}Z",
-            "end_time": f"{date_clean}T{et_clean}Z",
+            "start_time": st_iso,
+            "end_time": et_iso,
             "status": "pending",
             "is_completed": False
         })
 
+    insert_rows.sort(key=lambda r: r.get("start_time") or "")
     return insert_rows
 
 def generate_schedule_blocks(semester_id: str):
@@ -1810,11 +1785,13 @@ def generate_schedule_blocks(semester_id: str):
                     "description": st["description"]
                 })
             is_urgent = False
+            days_until_due = None
             due_raw = t.get("due_date")
             if due_raw:
                 try:
                     due_dt = datetime.strptime(str(due_raw)[:10], "%Y-%m-%d").date()
-                    if (due_dt - today_date).days <= 3:
+                    days_until_due = (due_dt - today_date).days
+                    if days_until_due <= 3:
                         is_urgent = True
                 except Exception:
                     pass
@@ -1824,7 +1801,9 @@ def generate_schedule_blocks(semester_id: str):
                 "title": t["title"],
                 "type": t.get("type") or "Assignment",
                 "due_date": due_raw,
+                "days_until_due": days_until_due,
                 "is_urgent": is_urgent,
+                "allowed_on_rest_day": is_urgent,
                 "subtasks": subtask_items
             })
 
@@ -1878,6 +1857,8 @@ def generate_schedule_blocks(semester_id: str):
             supabase.table("schedule_blocks").delete().eq("semester_id", semester_id).eq("is_completed", False).execute()
             return []
 
+        has_urgent_tasks = any(t.get("is_urgent") for t in tasks_for_prompt)
+        rest_dates = set()
         calendar_days = []
         for i in range(15):
             day_date = today_date + timedelta(days=i)
@@ -1892,6 +1873,11 @@ def generate_schedule_blocks(semester_id: str):
                     target_hours = float(d.get("target_study_hours", 2.0))
                     break
 
+            if is_rest:
+                rest_dates.add(date_str)
+                if not has_urgent_tasks:
+                    continue
+
             blocked_classes = []
             for cs in class_data:
                 if cs.get("weekday") == weekday_num:
@@ -1903,6 +1889,7 @@ def generate_schedule_blocks(semester_id: str):
                 "date": date_str,
                 "weekday": weekday_num,
                 "is_rest_day": is_rest,
+                "rest_day_policy": "URGENT_ONLY_MAX_3H" if is_rest else "NORMAL_STUDY_DAY",
                 "target_study_hours": target_hours,
                 "blocked_class_times": blocked_classes
             })
@@ -1926,88 +1913,38 @@ def generate_schedule_blocks(semester_id: str):
             "prioritized_quizzes": quizzes_for_prompt
         }
 
-        prompt_str = f"""You are an expert AI academic schedule planner designed specifically for at-risk students.
-Generate a realistic, stress-free 14-day study timetable based strictly on the provided student workload and calendar constraints.
+        prompt_str = f"""You are an AI academic schedule planner. Build a realistic 14-day study timetable ({start_date_str} to {end_date_str}) strictly from the JSON data below.
 
 Context Data (JSON):
 {json.dumps(prompt_context)}
 
-CRITICAL RULES TO STRICTLY ENFORCE:
-1. 14-Day Advance Window & Universal Task Scheduling:
-- Schedule events only within {start_date_str} to {end_date_str}.
-- MANDATORY FOR ALL UNCOMPLETED TASKS (`Assignment`, `Test`, `Exam`):
-  * Prioritize tasks with the closest due_dates or overdue due_dates first.
-  * Check each task's `type` (`Assignment`, `Test`, or `Exam`) and `subtasks`:
-    - If a task has subtasks (whether `Assignment`, `Test`, or `Exam`): schedule ONLY 1 study block (45 to 60 mins) per uncompleted subtask in order, and do NOT create a separate parent task block. Set task_id and subtask_id.
-    - If a task has no subtasks (`subtasks: []`, whether `Assignment`, `Test`, or `Exam`): schedule exactly 1 study/prep block (45 to 60 mins) for the task itself. Set task_id and leave subtask_id null.
-  * Deadline timing:
-    - For `Test` and `Exam` tasks (not already overdue): schedule all prep/subtask blocks strictly before `due_date` (at least 1 day before the test/exam whenever open study days exist, and never after `due_date`).
-    - For `Assignment` tasks (not already overdue): schedule all task/subtask blocks on or before `due_date` (never after `due_date`).
-    - If an uncompleted task's `due_date` has already passed (before {start_date_str}), still schedule its uncompleted blocks on the earliest available open days starting from {start_date_str}.
-  * Never omit or leave any uncompleted task unscheduled.
+STRICT RULES:
+1. Tasks & Deadlines (`Assignment`, `Test`, `Exam`):
+- Schedule EVERY task in `uncompleted_tasks`, ordered by earliest `due_date` (or overdue) first.
+- If a task has `subtasks`, schedule ONLY 1 block (45–60 mins) per uncompleted subtask in order (`task_id` + `subtask_id`, NO separate parent task block).
+- If `subtasks` is empty (`[]`), schedule 1 block (45–60 mins) for the task itself (`task_id`, `subtask_id: null`).
+- For `Test` / `Exam` (not overdue): finish all blocks strictly before `due_date` whenever open study days exist. For `Assignment` (not overdue): schedule on or before `due_date`. For overdue tasks: schedule on the earliest available open days.
 
-2. Chronological Week Ordering & Real-Item-Only Scheduling:
-- For all normal tasks (`is_urgent == false`), summaries, and quizzes, ONLY schedule on days with `is_rest_day == false` and `target_study_hours > 0`, starting chronologically from the first available non-rest study day.
-- NEVER skip or leave blank the first available non-rest study day of a week when there are real unscheduled tasks, subtasks, quizzes, or summaries remaining.
-- Front-load preparation: schedule earlier subtasks, tasks without subtasks, or weekly revision sessions onto the first available non-rest study days rather than delaying until the days immediately before deadlines.
-- ONLY schedule real items from `uncompleted_tasks`, `available_summaries`, and `prioritized_quizzes`. Once all real items and allowed weekly summary/quiz sessions have been scheduled, LEAVE remaining days and remaining `target_study_hours` EMPTY — NEVER invent filler study or revision topics just to fill open days or hours.
+2. Rest Days & Urgent-Only Override (CRITICAL):
+- Only schedule on dates listed in `calendar_days`.
+- On any date with `is_rest_day == true` (`rest_day_policy == "URGENT_ONLY_MAX_3H"`):
+  * ONLY tasks/subtasks with `allowed_on_rest_day == true` (`days_until_due <= 3` or overdue) are allowed, ONLY if non-rest study days cannot fit them before `due_date`, capped at 3 hours (180 mins) total per rest day.
+  * NEVER place ANY task/subtask with `allowed_on_rest_day == false` (`days_until_due >= 4`) on a rest day — even if today is a rest day with open hours left, non-urgent tasks MUST wait for the next `is_rest_day == false` day.
+  * NEVER place any summary or quiz on a rest day.
 
-3. Rest Days & Urgent Deadline Override:
-- Normally, if a date has `is_rest_day == true`, schedule ZERO study sessions on that day.
-- URGENT DEADLINE OVERRIDE (ONLY `is_urgent == true` tasks/subtasks): Check the `is_urgent` boolean on every task in `uncompleted_tasks`. ONLY tasks with `is_urgent == true` (overdue or due within 3 days) are allowed on rest days (`is_rest_day == true`), and ONLY when non-rest study days cannot fit them before their deadline (up to 3 hours max per rest day).
-- Rest days used under this Urgent Deadline Override MUST STILL strictly obey Rule 4: check that day's blocked_class_times and never overlap any class session or its 30-minute before/after buffers.
-- STRICT REST-DAY BAN: NEVER schedule ANY task with `is_urgent == false` (such as tasks due 4+ days from {start_date_str}), and NEVER schedule ANY standalone summary reading or quiz practice session onto a day with `is_rest_day == true`. Non-urgent tasks MUST wait for a `is_rest_day == false` day.
+3. Classes, Hours & Pacing:
+- Only schedule between 10:00 and 21:00 (24-hour HH:MM; prefer 12:00–18:00 first, never before 10:00 or after 21:30).
+- Respect `blocked_class_times` on ALL days (including rest days) with a mandatory 30-minute buffer before AND after every class (`end_time <= class_start - 30m` or `start_time >= class_end + 30m`).
+- Max 60 minutes per block, at least 15 minutes break between consecutive blocks, and stay within each non-rest day's `target_study_hours`. Start from the earliest available non-rest study day.
 
-4. Blocked Class Times & Mandatory 30-Minute Class Buffers:
-- ABSOLUTE RULE FOR ALL DAYS (including regular study days AND rest days under Urgent Deadline Override): strictly prohibit scheduling any study session during, 30 minutes before, or 30 minutes after ANY class in blocked_class_times.
-- Every block before a class MUST end at least 30 minutes before class start_time (end_time <= class_start - 30 mins), and every block after a class MUST start at least 30 minutes after class end_time (start_time >= class_end + 30 mins).
-- For example, if a class runs from 13:00 to 14:00, no study session may overlap 12:30–14:30. Even for brief classes (e.g. 12:00 to 12:01), the class is blocked until at least 12:31 (so do NOT schedule at 12:15; schedule at 12:45 or 13:00 onward, or before 11:30).
+4. Weekly Quizzes & Summaries:
+- Only for active subjects that actually have entries in `available_summaries` or `prioritized_quizzes`, schedule at most 1 quiz (`session_type: "quiz"`, duration = `question_count * 3` mins, prioritize 0 attempts or avg < 60%) and 1 summary (`session_type: "study"`, 30 mins) per subject per week.
+- Same-day summaries and quizzes must share the same subject, with the summary scheduled BEFORE the quiz. If that subject has an upcoming `Test` or `Exam`, place its summary/quiz before that `due_date`.
+- Subjects with no summaries and no quizzes get ZERO summary/quiz blocks.
 
-5. Buffer Breaks Between Study Sessions:
-- Leave at least 15 minutes of free break time between consecutive study sessions.
-- Never schedule more than 60 minutes continuously for a single block.
-- Total scheduled study hours on any non-rest day must not exceed that day's target_study_hours (the only exception is the Urgent Deadline Override on rest days in Rule 3, capped at 3 hours/day).
-
-6. STRICT STUDY HOURS (10:00 to 21:00 ONLY):
-- PRIMARY STUDY WINDOW: Afternoon between 12:00 and 18:00 (12:00 PM to 6:00 PM). Schedule study sessions here first.
-- OVERFLOW WINDOWS: Only if afternoon slots are occupied by classes or target hours require it, schedule between 10:00 and 12:00 (late morning) or 18:00 and 21:00 (early evening).
-- ABSOLUTE PROHIBITION:
-  * NEVER schedule any session before 10:00 (no morning or night sessions before 10:00 AM).
-  * NEVER schedule any session starting or ending after 21:30.
-  * NEVER schedule at 00:00, 01:00, 02:00, 03:00, 04:00, 05:00, 06:00, 07:00, 08:00, 09:00, 22:00, 23:00.
-  * All times MUST be valid 24-hour HH:MM (e.g. 13:00 for 1 PM, 14:00 for 2 PM, 15:00 for 3 PM, 16:00 for 4 PM, 17:00 for 5 PM, 18:00 for 6 PM). Do NOT write 01:00, 02:00, 03:00 for afternoon times!
-
-7. Weekly Spaced Revision (Quizzes & Summaries):
-- For each active subject that actually has available entries in `prioritized_quizzes` or `available_summaries`, schedule weekly retention practice into open slots on available study days:
-  * Priority 1: Required tasks and subtasks are scheduled first before their due_dates.
-  * Priority 2 (Weekly Quizzes): Schedule 1 quiz session per active subject each week from `prioritized_quizzes` (session_type = "quiz", duration = question_count * 3 mins, approximately 3 minutes per question). When time is tight, prioritize including quizzes over standalone summary sessions.
-  * Priority 3 (Weekly Summaries): If daily target study hours allow, schedule 1 summary review session per active subject each week from `available_summaries` (session_type = "study", duration = 30 mins).
-- If an active subject has NO entries in `available_summaries` and NO entries in `prioritized_quizzes`, schedule ZERO summary, quiz, or generic revision blocks for it (only schedule its real `uncompleted_tasks`, if any).
-- When a subject has an upcoming `Test` or `Exam` in `uncompleted_tasks`, prioritize scheduling its available summary/quiz practice BEFORE that `Test`/`Exam`'s `due_date` rather than after it.
-- If a week has heavy task deadlines, omit the 30-minute summary sessions and keep only the quick quizzes.
-- If a week has ample free study hours, include both 1 quiz and 1 summary per active subject that actually has them across available study days.
-
-8. Single-Subject Focus & Summary-Before-Quiz Order:
-- On any single calendar day, all summary reading sessions and quiz practice sessions MUST belong to the exact same subject.
-- MANDATORY ORDERING: Whenever both a summary reading session and a quiz session are scheduled on the same day for a subject, the summary session MUST ALWAYS be scheduled earlier in the day than the quiz session (read the summary first, then take the quiz; never schedule a quiz before the summary on the same day).
-- Tasks and subtasks are exempt from these restrictions and can be scheduled on any study day.
-
-9. Quiz Score Filtering:
-- Prioritize quizzes with 0 attempts or low average scores (< 60%).
-- Never schedule any quiz with 3+ attempts and an average score >= 80%.
-
-10. Session Type & Strict Item Linking (CRITICAL):
-- session_type must be one of: "study", "quiz", "revision".
-- EVERY block in `schedule_blocks` MUST reference an exact real ID from the provided JSON context (`task_id` + optional `subtask_id` from `uncompleted_tasks`, `summary_id` from `available_summaries`, or `quiz_id` from `prioritized_quizzes`).
-- NEVER output a block where `task_id`, `subtask_id`, `summary_id`, and `quiz_id` are all null, and NEVER invent custom topic titles such as "Fundamentals Review", "Core Principles", or "Final Prep".
-
-11. Title and Output Format:
-- For a subtask: title must be the exact subtask description without adding "Subtask:" prefix. Set task_id and subtask_id.
-- For a task without subtasks: title must be the exact task title. Set task_id.
-- For a summary: title must be the exact summary title without adding "Summary:" prefix. Set summary_id.
-- For a quiz: title must be the exact quiz title without adding "Quiz:" prefix. Set quiz_id.
-- Return a JSON object matching the required schema with a list of schedule_blocks.
-- Use 24-hour time "HH:MM" for start_time and end_time (e.g. "12:00", "12:30", "14:00", "15:00")."""
+5. Real Items Only & Output Format:
+- Every block MUST link to a real `task_id` (+ `subtask_id`), `summary_id`, or `quiz_id` from the JSON. NEVER invent generic filler study/revision blocks to fill leftover `target_study_hours` — leave remaining hours empty.
+- Use exact titles from the JSON without adding prefixes (`Subtask:`, `Summary:`, `Quiz:`). `session_type` must be `"study"`, `"quiz"`, or `"revision"`. Use 24-hour `"HH:MM"` times."""
 
         client = get_genai_client(gemini_api_key)
         ai_data = generate_structured_with_fallback(
@@ -2026,6 +1963,7 @@ CRITICAL RULES TO STRICTLY ENFORCE:
             summaries_data,
             quizzes_for_prompt,
             today_date,
+            rest_dates,
         )
 
         if len(insert_rows) > 0:
